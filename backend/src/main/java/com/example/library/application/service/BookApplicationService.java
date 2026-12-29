@@ -16,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -48,14 +47,15 @@ public class BookApplicationService {
 
     @Transactional
     public BookView create(BookCommand command) {
-        String isbn = command.isbn().trim();
-        if (bookRepository.existsByIsbn(isbn)) {
+        Book book = new Book();
+        book.changeDetails(command.isbn(), command.title(), command.author(), command.publisher(),
+                command.publishDate(), command.categoryId(), command.price(), command.totalCopies(),
+                command.description(), command.coverColor());
+        if (bookRepository.existsByIsbn(book.getIsbn())) {
             throw new DomainException("ISBN 已存在");
         }
-        ensureCategoryExists(command.categoryId());
-        Book book = new Book();
-        apply(book, command, isbn);
-        book.setAvailableCopies(command.totalCopies());
+        ensureCategoryExists(book.getCategoryId());
+        book.setAvailableCopies(book.getTotalCopies());
         return get(bookRepository.save(book).getId());
     }
 
@@ -63,51 +63,30 @@ public class BookApplicationService {
     public BookView update(Long id, BookCommand command) {
         Book existing = bookRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("图书不存在"));
-        String isbn = command.isbn().trim();
-        if (bookRepository.existsByIsbnExcludingId(isbn, id)) {
+        String normalizedIsbn = command.isbn() == null ? "" : command.isbn().trim();
+        if (bookRepository.existsByIsbnExcludingId(normalizedIsbn, id)) {
             throw new DomainException("ISBN 已存在");
         }
         ensureCategoryExists(command.categoryId());
-        int borrowedCopies = existing.getTotalCopies() - existing.getAvailableCopies();
-        if (command.totalCopies() < borrowedCopies) {
-            throw new DomainException("馆藏数量不能小于当前借出数量（" + borrowedCopies + " 本）");
-        }
-        apply(existing, command, isbn);
-        existing.setAvailableCopies(command.totalCopies() - borrowedCopies);
-        existing.setUpdatedAt(Instant.now());
+        existing.changeDetails(command.isbn(), command.title(), command.author(), command.publisher(),
+                command.publishDate(), command.categoryId(), command.price(), command.totalCopies(),
+                command.description(), command.coverColor());
         return toView(bookRepository.update(existing));
     }
 
     @Transactional
     public void delete(Long id) {
-        bookRepository.findById(id)
+        Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("图书不存在"));
-        if (borrowRecordRepository.countByBookIdAndStatus(id, BorrowStatus.BORROWED) > 0) {
-            throw new DomainException("该图书有未归还的借阅记录，无法删除");
-        }
-        if (borrowRecordRepository.countByBookId(id) > 0) {
-            throw new DomainException("该图书存在历史借阅记录，无法删除");
-        }
+        book.ensureCanDelete(borrowRecordRepository.countByBookIdAndStatus(id, BorrowStatus.BORROWED),
+                borrowRecordRepository.countByBookId(id));
         bookRepository.deleteById(id);
     }
 
     private void ensureCategoryExists(Long categoryId) {
-        if (categoryRepository.findById(categoryId).isEmpty()) {
+        if (categoryId == null || categoryRepository.findById(categoryId).isEmpty()) {
             throw new DomainException("所选分类不存在");
         }
-    }
-
-    private void apply(Book book, BookCommand command, String isbn) {
-        book.setIsbn(isbn);
-        book.setTitle(command.title().trim());
-        book.setAuthor(command.author().trim());
-        book.setPublisher(command.publisher());
-        book.setPublishDate(command.publishDate());
-        book.setCategoryId(command.categoryId());
-        book.setPrice(command.price());
-        book.setTotalCopies(command.totalCopies());
-        book.setDescription(command.description());
-        book.setCoverColor(command.coverColor() == null || command.coverColor().isBlank() ? "#2563eb" : command.coverColor());
     }
 
     private BookView toView(Book book) {

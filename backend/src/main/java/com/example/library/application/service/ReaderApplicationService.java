@@ -43,46 +43,36 @@ public class ReaderApplicationService {
     }
 
     public ReaderView create(ReaderCommand command) {
-        String cardNo = command.cardNo().trim();
-        if (readerRepository.existsByCardNo(cardNo)) {
+        Reader reader = new Reader();
+        reader.updateDetails(command.cardNo(), command.name(), command.phone(), command.email(),
+                command.status() == null || command.status());
+        if (readerRepository.existsByCardNo(reader.getCardNo())) {
             throw new DomainException("借书证号已存在");
         }
-        Reader reader = new Reader();
-        reader.setCardNo(cardNo);
-        reader.setName(command.name().trim());
-        reader.setPhone(command.phone());
-        reader.setEmail(command.email());
-        reader.setStatus(command.status() == null || command.status());
         return toView(readerRepository.save(reader));
     }
 
     public ReaderView update(Long id, ReaderCommand command) {
         Reader reader = readerRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("读者不存在"));
-        String cardNo = command.cardNo().trim();
-        if (readerRepository.existsByCardNoExcludingId(cardNo, id)) {
+        String candidateCardNo = command.cardNo() == null ? "" : command.cardNo().trim();
+        if (candidateCardNo.isEmpty()) {
+            throw new DomainException("借书证号不能为空");
+        }
+        if (readerRepository.existsByCardNoExcludingId(candidateCardNo, id)) {
             throw new DomainException("借书证号已存在");
         }
-        reader.setCardNo(cardNo);
-        reader.setName(command.name().trim());
-        reader.setPhone(command.phone());
-        reader.setEmail(command.email());
-        if (command.status() != null) {
-            reader.setStatus(command.status());
-        }
+        reader.updateDetails(command.cardNo(), command.name(), command.phone(), command.email(), command.status());
         return toView(readerRepository.update(reader));
     }
 
     @Transactional
     public void delete(Long id) {
-        readerRepository.findById(id)
+        Reader reader = readerRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("读者不存在"));
-        if (borrowRecordRepository.countByReaderIdAndStatus(id, BorrowStatus.BORROWED) > 0) {
-            throw new DomainException("该读者有未归还的图书，无法删除");
-        }
-        if (borrowRecordRepository.countByReaderId(id) > 0) {
-            throw new DomainException("该读者存在历史借阅记录，无法删除");
-        }
+        reader.ensureCanDelete(
+                borrowRecordRepository.countByReaderIdAndStatus(id, BorrowStatus.BORROWED),
+                borrowRecordRepository.countByReaderId(id));
         readerRepository.deleteById(id);
     }
 

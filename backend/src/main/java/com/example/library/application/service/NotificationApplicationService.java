@@ -3,6 +3,7 @@ package com.example.library.application.service;
 import com.example.library.application.dto.query.NotificationQuery;
 import com.example.library.application.dto.view.NotificationView;
 import com.example.library.application.dto.view.PageView;
+import com.example.library.domain.event.LibraryEvent;
 import com.example.library.domain.exception.NotFoundException;
 import com.example.library.domain.model.Notification;
 import com.example.library.domain.model.PageResult;
@@ -33,8 +34,8 @@ public class NotificationApplicationService {
     public void markRead(Long id) {
         Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("通知不存在"));
-        if (!Boolean.TRUE.equals(notification.getIsRead())) {
-            notification.setIsRead(true);
+        if (notification.isUnread()) {
+            notification.markRead();
             notificationRepository.update(notification);
         }
     }
@@ -42,13 +43,13 @@ public class NotificationApplicationService {
     public void markAllRead() {
         List<Notification> unread = notificationRepository.findAllUnread();
         for (Notification notification : unread) {
-            notification.setIsRead(true);
+            notification.markRead();
             notificationRepository.update(notification);
         }
     }
 
-    public void saveFromEvent(Notification notification) {
-        notificationRepository.save(notification);
+    public void saveFromEvent(LibraryEvent event) {
+        notificationRepository.save(Notification.fromEvent(event));
     }
 
     private NotificationView toView(Notification notification) {
@@ -58,7 +59,7 @@ public class NotificationApplicationService {
                 notification.getTitle(),
                 notification.getContent(),
                 notification.getRefId(),
-                Boolean.TRUE.equals(notification.getIsRead()),
+                !notification.isUnread(),
                 notification.getCreatedAt()
         );
     }

@@ -12,7 +12,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Slf4j
@@ -32,12 +31,11 @@ public class OverdueCheckTask {
             return;
         }
         for (BorrowRecord record : overdueRecords) {
-            long overdueDays = Math.max(ChronoUnit.DAYS.between(record.getDueDate(), now), 0);
             eventPublisher.publish(LibraryTopics.BORROW_OVERDUE, new LibraryEvent(
                     NotificationType.OVERDUE,
                     "图书逾期提醒",
                     "读者「" + record.getReaderName() + "」（" + record.getReaderCardNo() + "）借阅的《"
-                            + record.getBookTitle() + "》已逾期 " + overdueDays + " 天，请尽快归还。",
+                            + record.getBookTitle() + "》已逾期 " + record.overdueDays(now) + " 天，请尽快归还。",
                     record.getId(),
                     now
             ));

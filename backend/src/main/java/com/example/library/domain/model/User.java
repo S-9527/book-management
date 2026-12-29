@@ -1,5 +1,6 @@
 package com.example.library.domain.model;
 
+import com.example.library.domain.exception.DomainException;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,5 +22,14 @@ public class User {
 
     public boolean isActive() {
         return Boolean.TRUE.equals(status);
+    }
+
+    public void ensureCanLogin(boolean passwordMatches) {
+        if (!passwordMatches) {
+            throw new DomainException(401, "用户名或密码错误");
+        }
+        if (!isActive()) {
+            throw new DomainException(403, "账号已被禁用");
+        }
     }
 }
