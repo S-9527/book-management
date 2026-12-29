@@ -1,6 +1,6 @@
 package com.example.library.domain.model;
 
-import com.example.library.domain.event.LibraryEvent;
+import com.example.library.domain.event.BookBorrowed;
 import com.example.library.domain.exception.DomainException;
 import org.junit.jupiter.api.Test;
 
@@ -8,14 +8,14 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DomainModelTest {
 
     @Test
     void bookEnforcesDetailsAndStockInvariants() {
-        Book book = new Book();
-        book.changeDetails(" 9787115428028 ", " Java 核心技术 ", "Cay S. Horstmann", "人民邮电",
+        Book book = Book.create(" 9787115428028 ", " Java 核心技术 ", "Cay S. Horstmann", "人民邮电",
                 null, 2L, new BigDecimal("119.00"), 3, "经典", null);
         assertThat(book.getIsbn()).isEqualTo("9787115428028");
         assertThat(book.getTitle()).isEqualTo("Java 核心技术");
@@ -40,14 +40,15 @@ class DomainModelTest {
 
     @Test
     void bookRejectsEmptyDetailsAndBorrowWhenNoStock() {
-        Book book = new Book();
-        assertThatThrownBy(() -> book.changeDetails("", "书名", "作者", null, null,
+        assertThatThrownBy(() -> Book.create("", "书名", "作者", null, null,
                 1L, BigDecimal.ONE, 1, null, null))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("ISBN 不能为空");
 
-        book.setTotalCopies(1);
-        book.setAvailableCopies(0);
+        Book book = Book.create("9780000000001", "无库存书", "作者", null, null,
+                1L, BigDecimal.ONE, 1, null, null);
+        Instant now = Instant.now();
+        book.borrowOne(now);
         assertThat(book.isAvailable()).isFalse();
         assertThatThrownBy(() -> book.borrowOne(Instant.now()))
                 .isInstanceOf(DomainException.class)
@@ -73,15 +74,14 @@ class DomainModelTest {
 
     @Test
     void readerAndUserGuardBusinessRules() {
-        Reader reader = new Reader();
-        reader.updateDetails(" R20260001 ", " 张伟 ", "13800138000", "a@b.com", true);
+        Reader reader = Reader.create(" R20260001 ", " 张伟 ", "13800138000", "a@b.com", true);
         assertThat(reader.getCardNo()).isEqualTo("R20260001");
         reader.ensureCanBorrow(0, 5);
         assertThatThrownBy(() -> reader.ensureCanBorrow(5, 5))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("最大借阅数量");
-        reader.setStatus(false);
-        assertThatThrownBy(() -> reader.ensureCanBorrow(0, 5))
+        Reader disabled = Reader.create("R20260002", "李娜", null, null, false);
+        assertThatThrownBy(() -> disabled.ensureCanBorrow(0, 5))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("已被禁用");
         assertThatThrownBy(() -> reader.ensureCanDelete(1, 2))
@@ -89,8 +89,7 @@ class DomainModelTest {
                 .hasMessageContaining("未归还");
         reader.ensureCanDelete(0, 0);
 
-        User user = new User();
-        user.setStatus(true);
+        User user = User.reconstitute(1L, "admin", "hash", "管理员", Role.ADMIN, true, Instant.now());
         user.ensureCanLogin(true);
         assertThatThrownBy(() -> user.ensureCanLogin(false))
                 .isInstanceOf(DomainException.class)
@@ -99,16 +98,14 @@ class DomainModelTest {
 
     @Test
     void categoryAndNotificationEncapsulateBehavior() {
-        Category category = new Category();
-        category.rename(" 文学 ", "小说散文");
+        Category category = Category.create(" 文学 ", "小说散文");
         assertThat(category.getName()).isEqualTo("文学");
         category.ensureCanDelete(0);
         assertThatThrownBy(() -> category.ensureCanDelete(3))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("3 本图书");
 
-        LibraryEvent event = new LibraryEvent(NotificationType.BORROW, "借出通知", "内容", 42L, Instant.now());
-        Notification notification = Notification.fromEvent(event);
+        Notification notification = Notification.create(NotificationType.BORROW, "借出通知", "内容", 42L);
         assertThat(notification.isUnread()).isTrue();
         assertThat(notification.getRefId()).isEqualTo(42L);
         notification.markRead();

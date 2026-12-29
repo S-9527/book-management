@@ -20,4 +20,9 @@ public class ReaderView {
     private boolean status;
     private long activeBorrowCount;
     private Instant createdAt;
+
+    public static ReaderView of(com.example.library.domain.model.Reader r, long activeBorrowCount) {
+        return new ReaderView(r.getId(), r.getCardNo(), r.getName(), r.getPhone(),
+                r.getEmail(), r.isActive(), activeBorrowCount, r.getCreatedAt());
+    }
 }

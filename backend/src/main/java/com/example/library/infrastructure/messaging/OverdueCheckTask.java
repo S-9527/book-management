@@ -1,45 +1,40 @@
 package com.example.library.infrastructure.messaging;
 
 import com.example.library.application.port.EventPublisher;
-import com.example.library.domain.event.LibraryEvent;
-import com.example.library.domain.event.LibraryTopics;
-import com.example.library.domain.model.BorrowRecord;
-import com.example.library.domain.model.NotificationType;
-import com.example.library.domain.repository.BorrowRecordRepository;
+import com.example.library.application.port.query.BorrowRecordQueryPort;
+import com.example.library.domain.event.BookOverdue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.util.List;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OverdueCheckTask {
 
-    private final BorrowRecordRepository borrowRecordRepository;
+    private final BorrowRecordQueryPort borrowRecordQueryPort;
     private final EventPublisher eventPublisher;
+    private final OverdueNotifier overdueNotifier;
 
     @Scheduled(fixedDelayString = "${app.overdue-check-interval:3600000}",
             initialDelayString = "${app.overdue-check-initial-delay:60000}")
     public void checkOverdue() {
         Instant now = Instant.now();
-        List<BorrowRecord> overdueRecords = borrowRecordRepository.findOverdueUnnotified(now, 500);
+        var overdueRecords = borrowRecordQueryPort.findOverdueUnnotified(500);
         if (overdueRecords.isEmpty()) {
             return;
         }
-        for (BorrowRecord record : overdueRecords) {
-            eventPublisher.publish(LibraryTopics.BORROW_OVERDUE, new LibraryEvent(
-                    NotificationType.OVERDUE,
-                    "图书逾期提醒",
-                    "读者「" + record.getReaderName() + "」（" + record.getReaderCardNo() + "）借阅的《"
-                            + record.getBookTitle() + "》已逾期 " + record.overdueDays(now) + " 天，请尽快归还。",
-                    record.getId(),
-                    now
-            ));
-            borrowRecordRepository.markOverdueNotified(record.getId());
+        for (var record : overdueRecords) {
+            long overdueDays = Math.max(
+                    (now.getEpochSecond() - record.getDueDate().getEpochSecond()) / 86400, 0);
+            eventPublisher.publish(MqConstants.BORROW_OVERDUE, new BookOverdue(
+                    record.getId(), record.getBookId(), record.getBookTitle(),
+                    record.getReaderId(), record.getReaderName(), record.getReaderCardNo(),
+                    overdueDays, now));
+            overdueNotifier.markOverdueNotified(record.getId());
         }
         log.info("Overdue check published {} event(s)", overdueRecords.size());
     }

@@ -8,7 +8,6 @@ import com.example.library.infrastructure.persistence.mapper.CategoryMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -23,35 +22,15 @@ public class CategoryRepositoryAdapter implements CategoryRepository {
     }
 
     @Override
-    public List<Category> findAllOrderById() {
-        return categoryMapper.selectList(new LambdaQueryWrapper<CategoryPO>()
-                        .orderByAsc(CategoryPO::getId))
-                .stream().map(this::toDomain).toList();
-    }
-
-    @Override
-    public boolean existsByName(String name) {
-        return categoryMapper.selectCount(new LambdaQueryWrapper<CategoryPO>()
-                .eq(CategoryPO::getName, name)) > 0;
-    }
-
-    @Override
-    public boolean existsByNameExcludingId(String name, Long id) {
-        return categoryMapper.selectCount(new LambdaQueryWrapper<CategoryPO>()
-                .eq(CategoryPO::getName, name)
-                .ne(CategoryPO::getId, id)) > 0;
-    }
-
-    @Override
     public Category save(Category category) {
         CategoryPO po = toPO(category);
-        categoryMapper.insert(po);
-        return toDomain(categoryMapper.selectById(po.getId()));
-    }
-
-    @Override
-    public Category update(Category category) {
-        CategoryPO po = toPO(category);
+        if (category.getId() == null) {
+            categoryMapper.insert(po);
+            LambdaQueryWrapper<CategoryPO> q =
+                    new LambdaQueryWrapper<CategoryPO>()
+                            .eq(CategoryPO::getName, po.getName());
+            return toDomain(categoryMapper.selectOne(q));
+        }
         categoryMapper.updateById(po);
         return toDomain(categoryMapper.selectById(category.getId()));
     }
@@ -61,15 +40,8 @@ public class CategoryRepositoryAdapter implements CategoryRepository {
         categoryMapper.deleteById(id);
     }
 
-    @Override
-    public List<CategoryCount> countBooksByCategory() {
-        return categoryMapper.countBooksByCategory().stream()
-                .map(nv -> new CategoryCount(nv.getName(), nv.getValue()))
-                .toList();
-    }
-
     private Category toDomain(CategoryPO po) {
-        return new Category(po.getId(), po.getName(), po.getDescription(), po.getCreatedAt());
+        return Category.reconstitute(po.getId(), po.getName(), po.getDescription(), po.getCreatedAt());
     }
 
     private CategoryPO toPO(Category category) {

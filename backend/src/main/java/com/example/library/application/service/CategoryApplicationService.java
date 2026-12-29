@@ -2,10 +2,10 @@ package com.example.library.application.service;
 
 import com.example.library.application.dto.command.CategoryCommand;
 import com.example.library.application.dto.view.CategoryView;
+import com.example.library.application.port.query.CategoryQueryPort;
 import com.example.library.domain.exception.DomainException;
 import com.example.library.domain.exception.NotFoundException;
 import com.example.library.domain.model.Category;
-import com.example.library.domain.repository.BookRepository;
 import com.example.library.domain.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,19 +17,15 @@ import java.util.List;
 public class CategoryApplicationService {
 
     private final CategoryRepository categoryRepository;
-    private final BookRepository bookRepository;
+    private final CategoryQueryPort categoryQueryPort;
 
     public List<CategoryView> listAll() {
-        return categoryRepository.findAllOrderById().stream().map(this::toView).toList();
+        return categoryQueryPort.findAllWithBookCount();
     }
 
     public CategoryView create(CategoryCommand command) {
-        Category category = new Category();
-        category.rename(command.name(), command.description());
-        if (categoryRepository.existsByName(category.getName())) {
-            throw new DomainException("分类名称已存在");
-        }
-        return toView(categoryRepository.save(category));
+        Category saved = categoryRepository.save(Category.create(command.name(), command.description()));
+        return categoryQueryPort.findWithBookCount(saved.getId());
     }
 
     public CategoryView update(Long id, CategoryCommand command) {
@@ -37,24 +33,17 @@ public class CategoryApplicationService {
                 .orElseThrow(() -> new NotFoundException("分类不存在"));
         String candidateName = command.name() == null ? "" : command.name().trim();
         if (candidateName.isEmpty()) {
-            throw new DomainException("分类名称不能为空");
-        }
-        if (categoryRepository.existsByNameExcludingId(candidateName, id)) {
-            throw new DomainException("分类名称已存在");
+            throw new DomainException("分类名称 不能为空");
         }
         category.rename(candidateName, command.description());
-        return toView(categoryRepository.update(category));
+        categoryRepository.save(category);
+        return categoryQueryPort.findWithBookCount(id);
     }
 
     public void delete(Long id) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("分类不存在"));
-        category.ensureCanDelete(bookRepository.countByCategoryId(id));
+        category.ensureCanDelete(categoryQueryPort.countBooks(id));
         categoryRepository.deleteById(id);
-    }
-
-    private CategoryView toView(Category category) {
-        return new CategoryView(category.getId(), category.getName(), category.getDescription(),
-                bookRepository.countByCategoryId(category.getId()), category.getCreatedAt());
     }
 }

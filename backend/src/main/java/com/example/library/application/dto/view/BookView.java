@@ -29,4 +29,11 @@ public class BookView {
     private String coverColor;
     private Instant createdAt;
     private Instant updatedAt;
+
+    public static BookView from(com.example.library.domain.model.Book b) {
+        return new BookView(b.getId(), b.getIsbn(), b.getTitle(), b.getAuthor(), b.getPublisher(),
+                b.getPublishDate(), b.getCategoryId(), b.getCategoryName(), b.getPrice(),
+                b.getTotalCopies(), b.getAvailableCopies(), b.getDescription(), b.getCoverColor(),
+                b.getCreatedAt(), b.getUpdatedAt());
+    }
 }

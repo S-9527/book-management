@@ -24,14 +24,6 @@ public class DashboardStatsView {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class NameValueView {
-        private String name;
-        private long value;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
     public static class TopBookView {
         private String title;
         private long count;

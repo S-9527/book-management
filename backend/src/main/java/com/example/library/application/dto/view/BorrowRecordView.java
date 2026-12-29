@@ -26,4 +26,11 @@ public class BorrowRecordView {
     private boolean overdue;
     private String operatorName;
     private String remark;
+
+    public static BorrowRecordView of(com.example.library.domain.model.BorrowRecord r, java.time.Instant now) {
+        return new BorrowRecordView(r.getId(), r.getBookId(), r.getBookTitle(), r.getBookIsbn(),
+                r.getReaderId(), r.getReaderName(), r.getReaderCardNo(), r.getBorrowDate(),
+                r.getDueDate(), r.getReturnDate(), r.getStatus().name(), r.isOverdue(now),
+                r.getOperatorName(), r.getRemark());
+    }
 }

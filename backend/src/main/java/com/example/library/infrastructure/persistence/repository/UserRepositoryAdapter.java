@@ -28,7 +28,7 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     private User toDomain(UserPO po) {
-        return new User(po.getId(), po.getUsername(), po.getPasswordHash(), po.getNickname(),
+        return User.reconstitute(po.getId(), po.getUsername(), po.getPasswordHash(), po.getNickname(),
                 po.getRole(), po.getStatus(), po.getCreatedAt());
     }
 }

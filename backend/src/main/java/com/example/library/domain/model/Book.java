@@ -2,16 +2,18 @@ package com.example.library.domain.model;
 
 import com.example.library.domain.exception.DomainException;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter
+@Setter(lombok.AccessLevel.PRIVATE)
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+@AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class Book {
 
     public static final String DEFAULT_COVER_COLOR = "#2563eb";
@@ -31,6 +33,16 @@ public class Book {
     private String coverColor;
     private Instant createdAt;
     private Instant updatedAt;
+
+    public static Book create(String isbn, String title, String author, String publisher,
+                              java.time.LocalDate publishDate, Long categoryId, java.math.BigDecimal price,
+                              Integer totalCopies, String description, String coverColor) {
+        Book book = new Book();
+        book.changeDetails(isbn, title, author, publisher, publishDate, categoryId,
+                price, totalCopies, description, coverColor);
+        book.setAvailableCopies(book.getTotalCopies());
+        return book;
+    }
 
     public void changeDetails(String isbn, String title, String author, String publisher,
                               LocalDate publishDate, Long categoryId, BigDecimal price,
@@ -103,5 +115,25 @@ public class Book {
             throw new DomainException(fieldName + " 不能为空");
         }
         return value.trim();
+    }
+
+    public static Book reconstitute(Long id, String isbn, String title, String author, String publisher, java.time.LocalDate publishDate, Long categoryId, String categoryName, java.math.BigDecimal price, Integer totalCopies, Integer availableCopies, String description, String coverColor, java.time.Instant createdAt, java.time.Instant updatedAt) {
+        Book o = new Book();
+        o.id = id;
+        o.isbn = isbn;
+        o.title = title;
+        o.author = author;
+        o.publisher = publisher;
+        o.publishDate = publishDate;
+        o.categoryId = categoryId;
+        o.categoryName = categoryName;
+        o.price = price;
+        o.totalCopies = totalCopies;
+        o.availableCopies = availableCopies;
+        o.description = description;
+        o.coverColor = coverColor;
+        o.createdAt = createdAt;
+        o.updatedAt = updatedAt;
+        return o;
     }
 }

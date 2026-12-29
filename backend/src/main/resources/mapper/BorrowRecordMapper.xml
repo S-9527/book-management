@@ -71,6 +71,7 @@
         WHERE br.status = 'BORROWED'
           AND br.due_date &lt; #{now}
           AND br.overdue_notified = FALSE
+          AND br.overdue_notified = FALSE
         ORDER BY br.due_date ASC
         LIMIT #{limit}
     </select>

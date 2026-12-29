@@ -1,15 +1,16 @@
 package com.example.library.domain.model;
 
-import com.example.library.domain.event.LibraryEvent;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter
+@Setter(lombok.AccessLevel.PRIVATE)
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+@AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class Notification {
 
     private Long id;
@@ -20,12 +21,12 @@ public class Notification {
     private Boolean isRead;
     private Instant createdAt;
 
-    public static Notification fromEvent(LibraryEvent event) {
+    public static Notification create(NotificationType type, String title, String content, Long refId) {
         Notification notification = new Notification();
-        notification.setType(event.getType());
-        notification.setTitle(event.getTitle());
-        notification.setContent(event.getContent());
-        notification.setRefId(event.getRefId());
+        notification.setType(type);
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setRefId(refId);
         notification.setIsRead(false);
         return notification;
     }
@@ -36,5 +37,17 @@ public class Notification {
 
     public boolean isUnread() {
         return !Boolean.TRUE.equals(isRead);
+    }
+
+    public static Notification reconstitute(Long id, NotificationType type, String title, String content, Long refId, Boolean isRead, java.time.Instant createdAt) {
+        Notification o = new Notification();
+        o.id = id;
+        o.type = type;
+        o.title = title;
+        o.content = content;
+        o.refId = refId;
+        o.isRead = isRead;
+        o.createdAt = createdAt;
+        return o;
     }
 }

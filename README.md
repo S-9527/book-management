@@ -147,16 +147,16 @@ cd backend
 ```
 interfaces (REST 控制器 / 请求 DTO / 异常处理)
     ↓
-application (用例服务 / 命令查询视图 DTO / 出站端口)
+application (用例服务 / 命令查询视图 DTO / 出站端口 / 读侧查询端口)
     ↓
-domain (领域模型 / 领域异常 / 仓储接口 / 领域事件)
+domain (领域模型 / 领域异常 / 聚合仓储接口 / 领域事实事件)
     ↑
-infrastructure (MyBatis-Plus 适配器 / RabbitMQ 适配器 / JWT 与安全配置)
+infrastructure (MyBatis-Plus 写侧仓储与读侧查询适配器 / RabbitMQ 适配器 / JWT 与安全配置)
 ```
 
-- **domain**：纯领域模型（`Book`、`Reader`、`BorrowRecord`、`Notification` 等）、领域异常、仓储接口与领域事件，不依赖任何框架或外层包。
-- **application**：用例编排（`AuthApplicationService`、`BookApplicationService`、`BorrowApplicationService` 等）、命令 / 查询 / 视图 DTO，以及 `TokenIssuer`、`PasswordVerifier`、`EventPublisher` 等出站端口。
-- **infrastructure**：实现领域仓储接口（`*RepositoryAdapter` + MyBatis-Plus `*Mapper` / `*PO`）、实现 `EventPublisher`（RabbitMQ）与 `TokenIssuer` / `PasswordVerifier`（Spring Security JWT），以及持久化、安全、OpenAPI、定时任务配置。
+- **domain**：封装良好的领域模型（私有 setter + 工厂方法 + 业务行为，如 `Book.create/borrowOne/returnOne`、`BorrowRecord.create/markReturned/overdueDays`）、领域异常、聚合仓储接口（仅 `findById` / `findByIsbn` / `findByIdForUpdate` / `save` / `deleteById` 等持久化语义）与纯事实领域事件（`BookBorrowed`、`BookReturned`、`BookOverdue`），不依赖任何框架或外层包。
+- **application**：用例编排（`AuthApplicationService`、`BookApplicationService`、`BorrowApplicationService` 等）、命令 / 查询 / 视图 DTO、出站端口（`TokenIssuer`、`PasswordVerifier`、`EventPublisher`）、读侧查询端口（`BookQueryPort` 等）以及通知文案组装器 `NotificationMessageFactory`。并发借还通过 `findByIdForUpdate` 悲观锁 + `Book.borrowOne()` 保证库存不变量。
+- **infrastructure**：写侧实现领域仓储（`*RepositoryAdapter`），读侧实现 CQRS 查询端口（`persistence/query/*QueryAdapter`），将分页搜索、统计聚合与视图组装隔离在基础设施层；实现 `EventPublisher`（RabbitMQ）与 `TokenIssuer` / `PasswordVerifier`（Spring Security JWT），以及持久化、安全、OpenAPI、定时任务配置。
 - **interfaces**：REST 控制器、请求校验 DTO、`ApiResponse` 统一响应与 `GlobalExceptionHandler`。
 
 ## RabbitMQ 消息设计

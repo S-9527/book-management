@@ -5,14 +5,13 @@ import com.example.library.application.dto.query.BorrowQuery;
 import com.example.library.application.dto.view.BorrowRecordView;
 import com.example.library.application.dto.view.PageView;
 import com.example.library.application.port.EventPublisher;
-import com.example.library.domain.event.LibraryEvent;
-import com.example.library.domain.event.LibraryTopics;
+import com.example.library.application.port.query.BorrowRecordQueryPort;
+import com.example.library.domain.event.BookBorrowed;
+import com.example.library.domain.event.BookReturned;
+import com.example.library.domain.exception.DomainException;
 import com.example.library.domain.exception.NotFoundException;
 import com.example.library.domain.model.Book;
 import com.example.library.domain.model.BorrowRecord;
-import com.example.library.domain.model.BorrowStatus;
-import com.example.library.domain.model.NotificationType;
-import com.example.library.domain.model.PageResult;
 import com.example.library.domain.model.Reader;
 import com.example.library.domain.repository.BookRepository;
 import com.example.library.domain.repository.BorrowRecordRepository;
@@ -23,8 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -37,50 +34,41 @@ public class BorrowApplicationService {
     private final ReaderRepository readerRepository;
     private final UserRepository userRepository;
     private final EventPublisher eventPublisher;
+    private final BorrowRecordQueryPort borrowRecordQueryPort;
 
     public PageView<BorrowRecordView> page(BorrowQuery query) {
-        int safePage = Math.max(query.page(), 1);
-        int safeSize = Math.min(Math.max(query.size(), 1), 100);
-        String keyword = query.keyword() == null ? null : query.keyword().trim();
-        PageResult<BorrowRecord> result = borrowRecordRepository.search(keyword, query.status(), query.readerId(), safePage, safeSize);
-        Instant now = Instant.now();
-        return new PageView<>(result.getContent().stream().map(r -> toView(r, now)).toList(),
-                result.getTotalElements(), result.getTotalPages(), safePage, safeSize);
+        return borrowRecordQueryPort.search(query);
     }
 
     public BorrowRecordView get(Long id) {
-        return toView(borrowRecordRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("借阅记录不存在")), Instant.now());
+        return borrowRecordQueryPort.findById(id)
+                .orElseThrow(() -> new NotFoundException("借阅记录不存在"));
     }
 
     @Transactional
     public BorrowRecordView borrow(BorrowCommand command, String operatorUsername) {
-        Book book = bookRepository.findById(command.bookId())
+        Book book = bookRepository.findByIdForUpdate(command.bookId())
                 .orElseThrow(() -> new NotFoundException("图书不存在"));
         Reader reader = readerRepository.findById(command.readerId())
                 .orElseThrow(() -> new NotFoundException("读者不存在"));
-        long activeCount = borrowRecordRepository.countByReaderIdAndStatus(reader.getId(), BorrowStatus.BORROWED);
-        reader.ensureCanBorrow(activeCount, MAX_ACTIVE_BORROWS_PER_READER);
-        if (borrowRecordRepository.existsByReaderIdAndBookIdAndStatus(reader.getId(), book.getId(), BorrowStatus.BORROWED)) {
-            throw new com.example.library.domain.exception.DomainException("该读者已借阅此书且尚未归还");
+        reader.ensureCanBorrow(borrowRecordQueryPort.countActiveBorrowsByReader(reader.getId()),
+                MAX_ACTIVE_BORROWS_PER_READER);
+        if (!borrowRecordRepository.findUnreturnedByReaderAndBook(reader.getId(), book.getId()).isEmpty()) {
+            throw new DomainException("该读者已借阅此书且尚未归还");
         }
+
         Instant now = Instant.now();
         int borrowDays = command.borrowDays() == null ? 30 : command.borrowDays();
         BorrowRecord record = BorrowRecord.create(book.getId(), reader.getId(), now, borrowDays,
                 userRepository.findByUsername(operatorUsername).map(u -> u.getId()).orElse(null),
                 command.remark());
-        if (!bookRepository.decrementAvailableCopies(book.getId(), now)) {
-            throw new com.example.library.domain.exception.DomainException("该图书库存不足，无法借阅");
-        }
+        book.borrowOne(now);
+        bookRepository.save(book);
         BorrowRecord saved = borrowRecordRepository.save(record);
-        eventPublisher.publish(LibraryTopics.BORROW_CREATED, new LibraryEvent(
-                NotificationType.BORROW,
-                "图书借出通知",
-                "读者「" + reader.getName() + "」（" + reader.getCardNo() + "）借阅了《" + book.getTitle()
-                        + "》，借期 " + borrowDays + " 天。",
-                saved.getId(),
-                now
-        ));
+
+        eventPublisher.publish("borrow.created",
+                new BookBorrowed(saved.getId(), book.getId(), book.getTitle(),
+                        reader.getId(), reader.getName(), reader.getCardNo(), borrowDays, now));
         return get(saved.getId());
     }
 
@@ -90,25 +78,15 @@ public class BorrowApplicationService {
                 .orElseThrow(() -> new NotFoundException("借阅记录不存在"));
         Instant now = Instant.now();
         record.markReturned(now);
-        borrowRecordRepository.update(record);
-        bookRepository.incrementAvailableCopies(record.getBookId(), now);
-        eventPublisher.publish(LibraryTopics.BORROW_RETURNED, new LibraryEvent(
-                NotificationType.RETURN,
-                "图书归还通知",
-                "读者「" + record.getReaderName() + "」（" + record.getReaderCardNo() + "）已归还《"
-                        + record.getBookTitle() + "》，馆藏库存已恢复。",
-                record.getId(),
-                now
-        ));
-        return get(id);
-    }
+        borrowRecordRepository.save(record);
+        Book book = bookRepository.findByIdForUpdate(record.getBookId())
+                .orElseThrow(() -> new NotFoundException("图书不存在"));
+        book.returnOne(now);
+        bookRepository.save(book);
 
-    public BorrowRecordView toView(BorrowRecord record, Instant now) {
-        return new BorrowRecordView(
-                record.getId(), record.getBookId(), record.getBookTitle(), record.getBookIsbn(),
-                record.getReaderId(), record.getReaderName(), record.getReaderCardNo(),
-                record.getBorrowDate(), record.getDueDate(), record.getReturnDate(),
-                record.getStatus().name(), record.isOverdue(now), record.getOperatorName(), record.getRemark()
-        );
+        eventPublisher.publish("borrow.returned",
+                new BookReturned(record.getId(), book.getId(), book.getTitle(),
+                        record.getReaderId(), record.getReaderName(), record.getReaderCardNo(), now));
+        return get(id);
     }
 }

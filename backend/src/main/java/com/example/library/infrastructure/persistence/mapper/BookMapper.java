@@ -17,5 +17,15 @@ public interface BookMapper extends BaseMapper<BookPO> {
 
     BookPO selectBookDetail(@Param("id") Long id);
 
+    @org.apache.ibatis.annotations.Select("""
+            SELECT id, isbn, title, author, publisher, publish_date, category_id,
+                   price, total_copies, available_copies, description, cover_color,
+                   created_at, updated_at
+            FROM books
+            WHERE id = #{id}
+            FOR UPDATE
+            """)
+    BookPO selectForUpdate(@Param("id") Long id);
+
     List<BookPO> selectAvailableBooks(@Param("limit") int limit);
 }

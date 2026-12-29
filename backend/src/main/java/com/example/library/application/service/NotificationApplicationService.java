@@ -3,10 +3,13 @@ package com.example.library.application.service;
 import com.example.library.application.dto.query.NotificationQuery;
 import com.example.library.application.dto.view.NotificationView;
 import com.example.library.application.dto.view.PageView;
-import com.example.library.domain.event.LibraryEvent;
+import com.example.library.application.event.NotificationMessageFactory;
+import com.example.library.domain.event.BookBorrowed;
+import com.example.library.domain.event.BookOverdue;
+import com.example.library.domain.event.BookReturned;
+import com.example.library.application.port.query.NotificationQueryPort;
 import com.example.library.domain.exception.NotFoundException;
 import com.example.library.domain.model.Notification;
-import com.example.library.domain.model.PageResult;
 import com.example.library.domain.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,17 +21,14 @@ import java.util.List;
 public class NotificationApplicationService {
 
     private final NotificationRepository notificationRepository;
+    private final NotificationQueryPort notificationQueryPort;
 
     public PageView<NotificationView> page(NotificationQuery query) {
-        int safePage = Math.max(query.page(), 1);
-        int safeSize = Math.min(Math.max(query.size(), 1), 100);
-        PageResult<Notification> result = notificationRepository.search(query.onlyUnread(), safePage, safeSize);
-        return new PageView<>(result.getContent().stream().map(this::toView).toList(),
-                result.getTotalElements(), result.getTotalPages(), safePage, safeSize);
+        return notificationQueryPort.search(query);
     }
 
     public long unreadCount() {
-        return notificationRepository.countUnread();
+        return notificationQueryPort.countUnread();
     }
 
     public void markRead(Long id) {
@@ -36,7 +36,7 @@ public class NotificationApplicationService {
                 .orElseThrow(() -> new NotFoundException("通知不存在"));
         if (notification.isUnread()) {
             notification.markRead();
-            notificationRepository.update(notification);
+            notificationRepository.save(notification);
         }
     }
 
@@ -44,23 +44,17 @@ public class NotificationApplicationService {
         List<Notification> unread = notificationRepository.findAllUnread();
         for (Notification notification : unread) {
             notification.markRead();
-            notificationRepository.update(notification);
+            notificationRepository.save(notification);
         }
     }
 
-    public void saveFromEvent(LibraryEvent event) {
-        notificationRepository.save(Notification.fromEvent(event));
-    }
-
-    private NotificationView toView(Notification notification) {
-        return new NotificationView(
-                notification.getId(),
-                notification.getType().name(),
-                notification.getTitle(),
-                notification.getContent(),
-                notification.getRefId(),
-                !notification.isUnread(),
-                notification.getCreatedAt()
-        );
+    public void saveFromEvent(Object event) {
+        Notification notification = switch (event) {
+            case BookBorrowed e -> NotificationMessageFactory.from(e);
+            case BookReturned e -> NotificationMessageFactory.from(e);
+            case BookOverdue e -> NotificationMessageFactory.from(e);
+            default -> throw new IllegalArgumentException("Unsupported event: " + event.getClass().getName());
+        };
+        notificationRepository.save(notification);
     }
 }

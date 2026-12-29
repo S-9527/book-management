@@ -17,4 +17,8 @@ public class CategoryView {
     private String description;
     private long bookCount;
     private Instant createdAt;
+
+    public static CategoryView of(com.example.library.domain.model.Category c, long bookCount) {
+        return new CategoryView(c.getId(), c.getName(), c.getDescription(), bookCount, c.getCreatedAt());
+    }
 }

@@ -2,14 +2,16 @@ package com.example.library.domain.model;
 
 import com.example.library.domain.exception.DomainException;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter
+@Setter(lombok.AccessLevel.PRIVATE)
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+@AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class User {
 
     private Long id;
@@ -31,5 +33,17 @@ public class User {
         if (!isActive()) {
             throw new DomainException(403, "账号已被禁用");
         }
+    }
+
+    public static User reconstitute(Long id, String username, String passwordHash, String nickname, Role role, Boolean status, java.time.Instant createdAt) {
+        User o = new User();
+        o.id = id;
+        o.username = username;
+        o.passwordHash = passwordHash;
+        o.nickname = nickname;
+        o.role = role;
+        o.status = status;
+        o.createdAt = createdAt;
+        return o;
     }
 }

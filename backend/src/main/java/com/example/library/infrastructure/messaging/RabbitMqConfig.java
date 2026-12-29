@@ -29,6 +29,8 @@ public class RabbitMqConfig {
 
     @Bean
     public MessageConverter jsonMessageConverter() {
-        return new JacksonJsonMessageConverter();
+        JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter();
+        converter.getJavaTypeMapper().addTrustedPackages("com.example.library.domain.event");
+        return converter;
     }
 }

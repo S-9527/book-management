@@ -2,14 +2,16 @@ package com.example.library.domain.model;
 
 import com.example.library.domain.exception.DomainException;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter
+@Setter(lombok.AccessLevel.PRIVATE)
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+@AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class BorrowRecord {
 
     private Long id;
@@ -74,5 +76,26 @@ public class BorrowRecord {
 
     public boolean canNotifyOverdue() {
         return overdueNotified == null || !overdueNotified;
+    }
+
+    public static BorrowRecord reconstitute(Long id, Long bookId, String bookTitle, String bookIsbn, Long readerId, String readerName, String readerCardNo, java.time.Instant borrowDate, java.time.Instant dueDate, java.time.Instant returnDate, BorrowStatus status, Long operatorId, String operatorName, String remark, Boolean overdueNotified, java.time.Instant createdAt) {
+        BorrowRecord o = new BorrowRecord();
+        o.id = id;
+        o.bookId = bookId;
+        o.bookTitle = bookTitle;
+        o.bookIsbn = bookIsbn;
+        o.readerId = readerId;
+        o.readerName = readerName;
+        o.readerCardNo = readerCardNo;
+        o.borrowDate = borrowDate;
+        o.dueDate = dueDate;
+        o.returnDate = returnDate;
+        o.status = status;
+        o.operatorId = operatorId;
+        o.operatorName = operatorName;
+        o.remark = remark;
+        o.overdueNotified = overdueNotified;
+        o.createdAt = createdAt;
+        return o;
     }
 }
