@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.library.mapper.CategoryMapper">
+
+    <select id="countBooksByCategory" resultType="com.example.library.dto.NameValue">
+        SELECT c.name AS name, COUNT(b.id) AS value
+        FROM categories c
+        LEFT JOIN books b ON b.category_id = c.id
+        GROUP BY c.id, c.name
+        ORDER BY value DESC, c.name ASC
+    </select>
+
+</mapper>

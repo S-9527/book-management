@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.library.mapper.BookMapper">
+
+    <sql id="bookColumns">
+        b.id, b.isbn, b.title, b.author, b.publisher, b.publish_date, b.category_id,
+        b.price, b.total_copies, b.available_copies, b.description, b.cover_color,
+        b.created_at, b.updated_at, c.name AS category_name
+    </sql>
+
+    <select id="selectBookPage" resultType="com.example.library.entity.Book">
+        SELECT <include refid="bookColumns"/>
+        FROM books b
+        JOIN categories c ON c.id = b.category_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    LOWER(b.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                    OR LOWER(b.author) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                    OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                )
+            </if>
+            <if test="categoryId != null">
+                AND b.category_id = #{categoryId}
+            </if>
+            <if test="onlyAvailable">
+                AND b.available_copies &gt; 0
+            </if>
+        </where>
+        ORDER BY b.id DESC
+    </select>
+
+    <select id="selectBookDetail" resultType="com.example.library.entity.Book">
+        SELECT <include refid="bookColumns"/>
+        FROM books b
+        JOIN categories c ON c.id = b.category_id
+        WHERE b.id = #{id}
+    </select>
+
+    <select id="selectAvailableBooks" resultType="com.example.library.entity.Book">
+        SELECT <include refid="bookColumns"/>
+        FROM books b
+        JOIN categories c ON c.id = b.category_id
+        WHERE b.available_copies &gt; 0
+        ORDER BY b.id DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

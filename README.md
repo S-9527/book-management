@@ -1,0 +1,145 @@
+# 墨香图书管理系统
+
+一个前后端分离的全栈图书管理系统：**Spring Boot 4 + MyBatis-Plus + PostgreSQL** 后端，**Vue 3 + TypeScript + Vite + Element Plus + ECharts** 前端，支持 JWT 登录鉴权、图书 / 分类 / 读者管理、借还书库存联动与数据可视化工作台。
+
+## 功能特性
+
+- **登录鉴权**：JWT（HS256）+ Spring Security，支持 ADMIN / LIBRARIAN / READER 三种角色
+- **工作台**：馆藏统计卡片、图书分类分布饼图、热门借阅排行柱状图、最近借阅动态
+- **图书管理**：分页列表、按书名 / 作者 / ISBN 搜索、分类筛选、仅看可借、新增 / 编辑 / 删除
+- **分类管理**：分类 CRUD，删除前校验分类下是否有图书
+- **读者管理**：读者档案 CRUD、借书证号搜索、启用 / 禁用状态、在借数量展示
+- **借阅管理**：办理借阅（默认 30 天，最多同时借 5 本，同一本书不可重复借阅）、归还、逾期高亮、条件更新防并发超借
+- **接口文档**：Swagger UI（`/swagger-ui.html`）
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Java 25、Spring Boot 4.2.1、Gradle 9（Kotlin DSL）、MyBatis-Plus 3.5.19、Flyway、Spring Security 7、springdoc-openapi 3 |
+| 数据库 | PostgreSQL 18 |
+| 前端 | Vue 3.5、TypeScript 6、Vite 8、Pinia、Vue Router 4、Element Plus 2、ECharts 6、Axios |
+| 测试 | JUnit 5 + Spring Boot Test + Testcontainers（PostgreSQL） |
+| 部署 | Docker Compose（PostgreSQL + 后端 + Nginx 前端） |
+
+## 目录结构
+
+```
+.
+├── backend/                 # Spring Boot 后端（Gradle Kotlin DSL）
+│   ├── src/main/java/com/example/library
+│   │   ├── config/          # MyBatis-Plus 分页插件、字段填充、OpenAPI
+│   │   ├── controller/      # REST 控制器
+│   │   ├── dto/             # 请求 / 响应对象
+│   │   ├── entity/          # MyBatis-Plus 实体
+│   │   ├── mapper/          # Mapper 接口
+│   │   ├── security/        # JWT 与 Spring Security 配置
+│   │   └── service/         # 业务逻辑
+│   ├── src/main/resources
+│   │   ├── db/migration/    # Flyway 迁移脚本（表结构 + 种子数据）
+│   │   ├── mapper/          # MyBatis XML（联表分页查询）
+│   │   └── application.yml
+│   └── src/test/            # Testcontainers 集成测试
+├── frontend/                # Vue 3 前端
+│   ├── src/api/             # Axios 封装与接口
+│   ├── src/stores/          # Pinia 状态
+│   ├── src/router/          # 路由与权限守卫
+│   ├── src/layouts/         # 主布局
+│   └── src/views/           # 登录、工作台、图书、分类、读者、借阅页面
+└── docker-compose.yml
+```
+
+## 快速开始（本地开发）
+
+### 1. 启动 PostgreSQL
+
+```bash
+docker compose up -d postgres
+```
+
+数据库：`library`，账号 / 密码：`library / library`，端口 `5432`。Flyway 会在后端首次启动时自动建表并写入种子数据。
+
+### 2. 启动后端
+
+```bash
+cd backend
+./gradlew bootRun
+```
+
+- 服务地址：<http://localhost:8080>
+- 健康检查：<http://localhost:8080/actuator/health>
+- 接口文档：<http://localhost:8080/swagger-ui.html>
+
+### 3. 启动前端
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+访问 <http://localhost:5173>，开发服务器已将 `/api` 代理到 `http://localhost:8080`。
+
+### 4. 演示账号
+
+| 角色 | 用户名 | 密码 | 权限 |
+|---|---|---|---|
+| 系统管理员 | `admin` | `admin123` | 全部权限（含删除） |
+| 图书管理员 | `librarian` | `librarian123` | 图书 / 分类 / 读者 / 借阅管理，不可删除 |
+| 普通读者 | `reader` | `reader123` | 仅可浏览图书列表 |
+
+## 配置项
+
+后端通过环境变量覆盖默认配置（见 `backend/src/main/resources/application.yml`）：
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `SERVER_PORT` | `8080` | 后端端口 |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/library` | 数据库连接 |
+| `DB_USERNAME` | `library` | 数据库用户 |
+| `DB_PASSWORD` | `library` | 数据库密码 |
+| `APP_JWT_SECRET` | 内置演示密钥（Base64，HS256 需 ≥ 32 字节） | **生产环境务必替换** |
+
+## API 概览
+
+所有接口统一返回 `{ "code": 200, "message": "success", "data": ... }`，除登录与文档外需携带 `Authorization: Bearer <token>`。
+
+| 方法 | 路径 | 说明 | 权限 |
+|---|---|---|---|
+| POST | `/api/auth/login` | 登录获取 JWT | 公开 |
+| GET | `/api/auth/me` | 当前登录用户 | 已登录 |
+| GET | `/api/books` | 图书分页搜索（`keyword`、`categoryId`、`onlyAvailable`、`page`、`size`） | 已登录 |
+| GET | `/api/books/available` | 可借图书列表 | 已登录 |
+| POST / PUT | `/api/books`、`/api/books/{id}` | 新增 / 编辑图书 | ADMIN、LIBRARIAN |
+| DELETE | `/api/books/{id}` | 删除图书 | ADMIN |
+| GET | `/api/categories` | 分类列表（含图书数量） | 已登录 |
+| POST / PUT / DELETE | `/api/categories` | 分类增改删 | 增改：ADMIN、LIBRARIAN；删除：ADMIN |
+| GET | `/api/readers`、`/api/readers/all` | 读者分页 / 全量 | ADMIN、LIBRARIAN |
+| POST / PUT / DELETE | `/api/readers` | 读者增改删 | 增改：ADMIN、LIBRARIAN；删除：ADMIN |
+| GET | `/api/borrows` | 借阅记录分页（`keyword`、`status`、`readerId`） | ADMIN、LIBRARIAN |
+| POST | `/api/borrows` | 办理借阅 | ADMIN、LIBRARIAN |
+| POST | `/api/borrows/{id}/return` | 归还图书 | ADMIN、LIBRARIAN |
+| GET | `/api/dashboard/stats` | 工作台统计 | ADMIN、LIBRARIAN |
+
+## 测试
+
+```bash
+cd backend
+./gradlew test
+```
+
+集成测试通过 Testcontainers 启动临时 PostgreSQL 18 容器，覆盖登录、鉴权、图书 / 分类 / 读者、借还书库存联动、统计接口与参数校验。
+
+## Docker Compose 一键部署
+
+```bash
+docker compose up -d --build
+```
+
+- 前端：<http://localhost>
+- 后端：<http://localhost:8080>
+- 生产部署请通过环境变量 `APP_JWT_SECRET` 提供自定义密钥，并修改数据库密码。
+
+## 许可证
+
+MIT

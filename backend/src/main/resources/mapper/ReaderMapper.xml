@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.library.mapper.ReaderMapper">
+
+    <select id="selectReaderPage" resultType="com.example.library.entity.Reader">
+        SELECT id, card_no, name, phone, email, status, created_at
+        FROM readers
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    LOWER(name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                    OR LOWER(card_no) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                    OR LOWER(COALESCE(phone, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+                )
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+
+</mapper>
