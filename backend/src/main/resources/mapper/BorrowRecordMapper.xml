@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.library.mapper.BorrowRecordMapper">
+<mapper namespace="com.example.library.infrastructure.persistence.mapper.BorrowRecordMapper">
 
     <sql id="recordColumns">
         br.id, br.book_id, br.reader_id, br.borrow_date, br.due_date, br.return_date,
@@ -10,7 +10,7 @@
         u.nickname AS operator_name
     </sql>
 
-    <select id="selectRecordPage" resultType="com.example.library.entity.BorrowRecord">
+    <select id="selectRecordPage" resultType="com.example.library.infrastructure.persistence.entity.BorrowRecordPO">
         SELECT <include refid="recordColumns"/>
         FROM borrow_records br
         JOIN books b ON b.id = br.book_id
@@ -34,7 +34,7 @@
         ORDER BY br.borrow_date DESC, br.id DESC
     </select>
 
-    <select id="selectRecordDetail" resultType="com.example.library.entity.BorrowRecord">
+    <select id="selectRecordDetail" resultType="com.example.library.infrastructure.persistence.entity.BorrowRecordPO">
         SELECT <include refid="recordColumns"/>
         FROM borrow_records br
         JOIN books b ON b.id = br.book_id
@@ -43,7 +43,7 @@
         WHERE br.id = #{id}
     </select>
 
-    <select id="selectRecent" resultType="com.example.library.entity.BorrowRecord">
+    <select id="selectRecent" resultType="com.example.library.infrastructure.persistence.entity.BorrowRecordPO">
         SELECT <include refid="recordColumns"/>
         FROM borrow_records br
         JOIN books b ON b.id = br.book_id
@@ -53,7 +53,7 @@
         LIMIT #{limit}
     </select>
 
-    <select id="selectTopBorrowedBooks" resultType="com.example.library.dto.TopBook">
+    <select id="selectTopBorrowedBooks" resultType="com.example.library.domain.model.TopBook">
         SELECT b.title AS title, COUNT(br.id) AS count
         FROM borrow_records br
         JOIN books b ON b.id = br.book_id
@@ -62,7 +62,7 @@
         LIMIT #{limit}
     </select>
 
-    <select id="selectOverdue" resultType="com.example.library.entity.BorrowRecord">
+    <select id="selectOverdue" resultType="com.example.library.infrastructure.persistence.entity.BorrowRecordPO">
         SELECT <include refid="recordColumns"/>
         FROM borrow_records br
         JOIN books b ON b.id = br.book_id

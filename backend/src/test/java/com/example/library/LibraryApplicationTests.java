@@ -1,17 +1,17 @@
 package com.example.library;
 
-import com.example.library.dto.BookDto;
-import com.example.library.dto.BookRequest;
-import com.example.library.dto.BorrowRecordDto;
-import com.example.library.dto.BorrowRequest;
-import com.example.library.dto.CategoryDto;
-import com.example.library.dto.CategoryRequest;
-import com.example.library.dto.DashboardStats;
-import com.example.library.dto.LoginRequest;
-import com.example.library.dto.NotificationDto;
-import com.example.library.dto.PageResponse;
-import com.example.library.dto.ReaderDto;
-import com.example.library.dto.ReaderRequest;
+import com.example.library.application.dto.view.BookView;
+import com.example.library.application.dto.view.BorrowRecordView;
+import com.example.library.application.dto.view.CategoryView;
+import com.example.library.application.dto.view.DashboardStatsView;
+import com.example.library.application.dto.view.NotificationView;
+import com.example.library.application.dto.view.PageView;
+import com.example.library.application.dto.view.ReaderView;
+import com.example.library.interfaces.rest.dto.BookRequest;
+import com.example.library.interfaces.rest.dto.BorrowRequest;
+import com.example.library.interfaces.rest.dto.CategoryRequest;
+import com.example.library.interfaces.rest.dto.LoginRequest;
+import com.example.library.interfaces.rest.dto.ReaderRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -126,8 +126,8 @@ class LibraryApplicationTests {
 
         // 分类列表（种子数据 5 个）
         JsonNode categoriesBody = getJson(admin, "/api/categories");
-        List<CategoryDto> categories = objectMapper.convertValue(categoriesBody.path("data"),
-                objectMapper.getTypeFactory().constructCollectionType(List.class, CategoryDto.class));
+        List<CategoryView> categories = objectMapper.convertValue(categoriesBody.path("data"),
+                objectMapper.getTypeFactory().constructCollectionType(List.class, CategoryView.class));
         assertThat(categories).hasSize(5);
 
         // 创建分类
@@ -140,7 +140,7 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        CategoryDto category = convert(createCategoryBody, CategoryDto.class);
+        CategoryView category = convert(createCategoryBody, CategoryView.class);
         assertThat(category.getName()).isEqualTo("测试分类");
 
         // 创建图书
@@ -155,15 +155,15 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        BookDto book = convert(createBookBody, BookDto.class);
+        BookView book = convert(createBookBody, BookView.class);
         assertThat(book.getTitle()).isEqualTo("集成测试专用图书");
         assertThat(book.getAvailableCopies()).isEqualTo(2);
         assertThat(book.getCategoryName()).isEqualTo("测试分类");
 
         // 分页搜索
         JsonNode searchBody = getJson(admin, "/api/books?keyword=集成测试专用图书&page=1&size=5");
-        PageResponse<BookDto> page = objectMapper.treeToValue(searchBody.path("data"),
-                objectMapper.getTypeFactory().constructParametricType(PageResponse.class, BookDto.class));
+        PageView<BookView> page = objectMapper.treeToValue(searchBody.path("data"),
+                objectMapper.getTypeFactory().constructParametricType(PageView.class, BookView.class));
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().getFirst().getIsbn()).isEqualTo("9780000000001");
 
@@ -178,7 +178,7 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        ReaderDto reader = convert(createReaderBody, ReaderDto.class);
+        ReaderView reader = convert(createReaderBody, ReaderView.class);
         assertThat(reader.getCardNo()).isEqualTo("R20269999");
 
         // 借书
@@ -192,13 +192,13 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        BorrowRecordDto record = convert(borrowBody, BorrowRecordDto.class);
+        BorrowRecordView record = convert(borrowBody, BorrowRecordView.class);
         assertThat(record.getStatus()).isEqualTo("BORROWED");
         assertThat(record.getBookTitle()).isEqualTo("集成测试专用图书");
         assertThat(record.getReaderName()).isEqualTo("测试读者");
 
         // 库存减少
-        BookDto bookAfterBorrow = convert(getJson(admin, "/api/books/" + book.getId()), BookDto.class);
+        BookView bookAfterBorrow = convert(getJson(admin, "/api/books/" + book.getId()), BookView.class);
         assertThat(bookAfterBorrow.getAvailableCopies()).isEqualTo(1);
 
         // 同一读者不能重复借同一本书
@@ -218,12 +218,12 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        BorrowRecordDto returned = convert(returnBody, BorrowRecordDto.class);
+        BorrowRecordView returned = convert(returnBody, BorrowRecordView.class);
         assertThat(returned.getStatus()).isEqualTo("RETURNED");
         assertThat(returned.getReturnDate()).isNotNull();
 
         // 库存恢复
-        BookDto bookAfterReturn = convert(getJson(admin, "/api/books/" + book.getId()), BookDto.class);
+        BookView bookAfterReturn = convert(getJson(admin, "/api/books/" + book.getId()), BookView.class);
         assertThat(bookAfterReturn.getAvailableCopies()).isEqualTo(2);
 
         // 重复归还报错
@@ -234,7 +234,7 @@ class LibraryApplicationTests {
                 .expectStatus().isBadRequest();
 
         // 统计接口
-        DashboardStats stats = convert(getJson(admin, "/api/dashboard/stats"), DashboardStats.class);
+        DashboardStatsView stats = convert(getJson(admin, "/api/dashboard/stats"), DashboardStatsView.class);
         assertThat(stats.getTotalTitles()).isGreaterThanOrEqualTo(16);
         assertThat(stats.getCategoryDistribution()).isNotEmpty();
         assertThat(stats.getRecentRecords()).isNotEmpty();
@@ -289,10 +289,10 @@ class LibraryApplicationTests {
         assertThat(body.path("code").asInt()).isEqualTo(400);
     }
 
-    private PageResponse<NotificationDto> notifications(String token, boolean onlyUnread) {
+    private PageView<NotificationView> notifications(String token, boolean onlyUnread) {
         JsonNode body = getJson(token, "/api/notifications?onlyUnread=" + onlyUnread + "&page=1&size=50");
         return objectMapper.treeToValue(body.path("data"),
-                objectMapper.getTypeFactory().constructParametricType(PageResponse.class, NotificationDto.class));
+                objectMapper.getTypeFactory().constructParametricType(PageView.class, NotificationView.class));
     }
 
     private boolean awaitNotification(String token, String titlePrefix, String contentPart, String type) {
@@ -328,7 +328,7 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        BookDto book = convert(createBook, BookDto.class);
+        BookView book = convert(createBook, BookView.class);
 
         ReaderRequest readerRequest = new ReaderRequest("R20269998", "MQ 读者", "13900000001", "mq@example.com", true);
         JsonNode createReader = restTestClient.post()
@@ -340,7 +340,7 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        ReaderDto reader = convert(createReader, ReaderDto.class);
+        ReaderView reader = convert(createReader, ReaderView.class);
 
         BorrowRequest borrowRequest = new BorrowRequest(book.getId(), reader.getId(), 10, "MQ 集成测试");
         JsonNode borrowBody = restTestClient.post()
@@ -352,7 +352,7 @@ class LibraryApplicationTests {
                 .expectStatus().isOk()
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
-        BorrowRecordDto record = convert(borrowBody, BorrowRecordDto.class);
+        BorrowRecordView record = convert(borrowBody, BorrowRecordView.class);
 
         assertThat(awaitNotification(admin, "图书借出通知", "MQ 测试图书", "BORROW")).isTrue();
 
@@ -367,7 +367,7 @@ class LibraryApplicationTests {
         JsonNode unreadBody = getJson(admin, "/api/notifications/unread-count");
         assertThat(unreadBody.path("data").path("count").asLong()).isGreaterThanOrEqualTo(2);
 
-        NotificationDto borrowNotification = notifications(admin, false).getContent().stream()
+        NotificationView borrowNotification = notifications(admin, false).getContent().stream()
                 .filter(n -> n.getType().equals("BORROW") && n.getContent().contains("MQ 测试图书"))
                 .findFirst().orElseThrow();
         restTestClient.post()

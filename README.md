@@ -29,16 +29,12 @@
 
 ```
 .
-├── backend/                 # Spring Boot 后端（Gradle Kotlin DSL）
+├── backend/                 # Spring Boot 后端（Gradle Kotlin DSL，整洁架构）
 │   ├── src/main/java/com/example/library
-│   │   ├── config/          # MyBatis-Plus 分页插件、字段填充、OpenAPI
-│   │   ├── controller/      # REST 控制器
-│   │   ├── dto/             # 请求 / 响应对象
-│   │   ├── entity/          # MyBatis-Plus 实体
-│   │   ├── mapper/          # Mapper 接口
-│   │   ├── mq/              # RabbitMQ 配置、事件发布、通知消费者与逾期检查任务
-│   │   ├── security/        # JWT 与 Spring Security 配置
-│   │   └── service/         # 业务逻辑
+│   │   ├── domain/          # 领域层：领域模型、领域异常、仓储接口（端口）、领域事件
+│   │   ├── application/     # 应用层：命令 / 查询 / 视图 DTO、用例服务、出站端口
+│   │   ├── infrastructure/  # 基础设施层：MyBatis-Plus 持久化适配器、RabbitMQ、JWT 与安全配置
+│   │   └── interfaces/      # 接口层：REST 控制器、请求 DTO、统一异常处理与响应封装
 │   ├── src/main/resources
 │   │   ├── db/migration/    # Flyway 迁移脚本（表结构 + 种子数据）
 │   │   ├── mapper/          # MyBatis XML（联表分页查询）
@@ -143,6 +139,25 @@ cd backend
 ```
 
 集成测试通过 Testcontainers 启动临时 PostgreSQL 18 与 RabbitMQ 容器，覆盖登录、鉴权、图书 / 分类 / 读者、借还书库存联动、统计接口、参数校验，以及借还书事件经 RabbitMQ 生成通知、已读操作的完整链路。
+
+## 后端整洁架构
+
+后端遵循整洁架构（Clean Architecture）与依赖倒置原则，依赖方向始终由外向内：
+
+```
+interfaces (REST 控制器 / 请求 DTO / 异常处理)
+    ↓
+application (用例服务 / 命令查询视图 DTO / 出站端口)
+    ↓
+domain (领域模型 / 领域异常 / 仓储接口 / 领域事件)
+    ↑
+infrastructure (MyBatis-Plus 适配器 / RabbitMQ 适配器 / JWT 与安全配置)
+```
+
+- **domain**：纯领域模型（`Book`、`Reader`、`BorrowRecord`、`Notification` 等）、领域异常、仓储接口与领域事件，不依赖任何框架或外层包。
+- **application**：用例编排（`AuthApplicationService`、`BookApplicationService`、`BorrowApplicationService` 等）、命令 / 查询 / 视图 DTO，以及 `TokenIssuer`、`PasswordVerifier`、`EventPublisher` 等出站端口。
+- **infrastructure**：实现领域仓储接口（`*RepositoryAdapter` + MyBatis-Plus `*Mapper` / `*PO`）、实现 `EventPublisher`（RabbitMQ）与 `TokenIssuer` / `PasswordVerifier`（Spring Security JWT），以及持久化、安全、OpenAPI、定时任务配置。
+- **interfaces**：REST 控制器、请求校验 DTO、`ApiResponse` 统一响应与 `GlobalExceptionHandler`。
 
 ## RabbitMQ 消息设计
 

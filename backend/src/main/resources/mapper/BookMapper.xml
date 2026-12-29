@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.example.library.mapper.BookMapper">
+<mapper namespace="com.example.library.infrastructure.persistence.mapper.BookMapper">
 
     <sql id="bookColumns">
         b.id, b.isbn, b.title, b.author, b.publisher, b.publish_date, b.category_id,
@@ -8,7 +8,7 @@
         b.created_at, b.updated_at, c.name AS category_name
     </sql>
 
-    <select id="selectBookPage" resultType="com.example.library.entity.Book">
+    <select id="selectBookPage" resultType="com.example.library.infrastructure.persistence.entity.BookPO">
         SELECT <include refid="bookColumns"/>
         FROM books b
         JOIN categories c ON c.id = b.category_id
@@ -30,14 +30,14 @@
         ORDER BY b.id DESC
     </select>
 
-    <select id="selectBookDetail" resultType="com.example.library.entity.Book">
+    <select id="selectBookDetail" resultType="com.example.library.infrastructure.persistence.entity.BookPO">
         SELECT <include refid="bookColumns"/>
         FROM books b
         JOIN categories c ON c.id = b.category_id
         WHERE b.id = #{id}
     </select>
 
-    <select id="selectAvailableBooks" resultType="com.example.library.entity.Book">
+    <select id="selectAvailableBooks" resultType="com.example.library.infrastructure.persistence.entity.BookPO">
         SELECT <include refid="bookColumns"/>
         FROM books b
         JOIN categories c ON c.id = b.category_id
