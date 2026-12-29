@@ -12,12 +12,14 @@ import com.example.library.mapper.BookMapper;
 import com.example.library.mapper.BorrowRecordMapper;
 import com.example.library.mapper.CategoryMapper;
 import com.example.library.mapper.ReaderMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class DashboardService {
 
     private final BookMapper bookMapper;
@@ -25,16 +27,6 @@ public class DashboardService {
     private final BorrowRecordMapper borrowRecordMapper;
     private final CategoryMapper categoryMapper;
     private final BorrowService borrowService;
-
-    public DashboardService(BookMapper bookMapper, ReaderMapper readerMapper,
-                            BorrowRecordMapper borrowRecordMapper, CategoryMapper categoryMapper,
-                            BorrowService borrowService) {
-        this.bookMapper = bookMapper;
-        this.readerMapper = readerMapper;
-        this.borrowRecordMapper = borrowRecordMapper;
-        this.categoryMapper = categoryMapper;
-        this.borrowService = borrowService;
-    }
 
     public DashboardStats stats() {
         List<Book> books = bookMapper.selectList(new LambdaQueryWrapper<Book>()

@@ -8,26 +8,22 @@ import com.example.library.dto.UserDto;
 import com.example.library.entity.User;
 import com.example.library.mapper.UserMapper;
 import com.example.library.security.JwtConfig;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtConfig jwtConfig;
 
-    public AuthService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtConfig jwtConfig) {
-        this.userMapper = userMapper;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtConfig = jwtConfig;
-    }
-
     public LoginResponse login(LoginRequest request) {
         User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .eq(User::getUsername, request.username().trim()));
-        if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+                .eq(User::getUsername, request.getUsername().trim()));
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new BusinessException(401, "用户名或密码错误");
         }
         if (!Boolean.TRUE.equals(user.getStatus())) {

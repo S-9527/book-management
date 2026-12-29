@@ -1,14 +1,22 @@
 package com.example.library.dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 import java.util.List;
 
-public record PageResponse<T>(
-        List<T> content,
-        long totalElements,
-        int totalPages,
-        int page,
-        int size
-) {
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class PageResponse<T> {
+
+    private List<T> content;
+    private long totalElements;
+    private int totalPages;
+    private int page;
+    private int size;
+
     public static <T> PageResponse<T> of(List<T> content, long totalElements, int totalPages, int page, int size) {
         return new PageResponse<>(content, totalElements, totalPages, page, size);
     }

@@ -6,6 +6,7 @@ import com.example.library.dto.ReaderDto;
 import com.example.library.dto.ReaderRequest;
 import com.example.library.service.ReaderService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,13 +21,10 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/readers")
+@RequiredArgsConstructor
 public class ReaderController {
 
     private final ReaderService readerService;
-
-    public ReaderController(ReaderService readerService) {
-        this.readerService = readerService;
-    }
 
     @GetMapping
     public ApiResponse<PageResponse<ReaderDto>> page(

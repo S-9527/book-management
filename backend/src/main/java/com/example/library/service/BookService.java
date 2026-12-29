@@ -15,6 +15,7 @@ import com.example.library.entity.Category;
 import com.example.library.mapper.BookMapper;
 import com.example.library.mapper.BorrowRecordMapper;
 import com.example.library.mapper.CategoryMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,17 +23,12 @@ import java.time.Instant;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class BookService {
 
     private final BookMapper bookMapper;
     private final CategoryMapper categoryMapper;
     private final BorrowRecordMapper borrowRecordMapper;
-
-    public BookService(BookMapper bookMapper, CategoryMapper categoryMapper, BorrowRecordMapper borrowRecordMapper) {
-        this.bookMapper = bookMapper;
-        this.categoryMapper = categoryMapper;
-        this.borrowRecordMapper = borrowRecordMapper;
-    }
 
     public PageResponse<BookDto> page(String keyword, Long categoryId, boolean onlyAvailable, int page, int size) {
         int safePage = Math.max(page, 1);
@@ -59,17 +55,17 @@ public class BookService {
 
     @Transactional
     public BookDto create(BookRequest request) {
-        String isbn = request.isbn().trim();
+        String isbn = request.getIsbn().trim();
         if (bookMapper.selectCount(new LambdaQueryWrapper<Book>().eq(Book::getIsbn, isbn)) > 0) {
             throw new BusinessException("ISBN 已存在");
         }
-        Category category = categoryMapper.selectById(request.categoryId());
+        Category category = categoryMapper.selectById(request.getCategoryId());
         if (category == null) {
             throw new BusinessException("所选分类不存在");
         }
         Book book = new Book();
         apply(book, request, isbn);
-        book.setAvailableCopies(request.totalCopies());
+        book.setAvailableCopies(request.getTotalCopies());
         bookMapper.insert(book);
         return get(book.getId());
     }
@@ -80,21 +76,21 @@ public class BookService {
         if (existing == null) {
             throw new NotFoundException("图书不存在");
         }
-        String isbn = request.isbn().trim();
+        String isbn = request.getIsbn().trim();
         if (bookMapper.selectCount(new LambdaQueryWrapper<Book>()
                 .eq(Book::getIsbn, isbn)
                 .ne(Book::getId, id)) > 0) {
             throw new BusinessException("ISBN 已存在");
         }
-        Category category = categoryMapper.selectById(request.categoryId());
+        Category category = categoryMapper.selectById(request.getCategoryId());
         if (category == null) {
             throw new BusinessException("所选分类不存在");
         }
         int borrowedCopies = existing.getTotalCopies() - existing.getAvailableCopies();
-        if (request.totalCopies() < borrowedCopies) {
+        if (request.getTotalCopies() < borrowedCopies) {
             throw new BusinessException("馆藏数量不能小于当前借出数量（" + borrowedCopies + " 本）");
         }
-        int newAvailable = request.totalCopies() - borrowedCopies;
+        int newAvailable = request.getTotalCopies() - borrowedCopies;
         apply(existing, request, isbn);
         existing.setAvailableCopies(newAvailable);
         existing.setUpdatedAt(Instant.now());
@@ -124,15 +120,15 @@ public class BookService {
 
     private void apply(Book book, BookRequest request, String isbn) {
         book.setIsbn(isbn);
-        book.setTitle(request.title().trim());
-        book.setAuthor(request.author().trim());
-        book.setPublisher(request.publisher());
-        book.setPublishDate(request.publishDate());
-        book.setCategoryId(request.categoryId());
-        book.setPrice(request.price());
-        book.setTotalCopies(request.totalCopies());
-        book.setDescription(request.description());
-        book.setCoverColor(request.coverColor() == null || request.coverColor().isBlank() ? "#2563eb" : request.coverColor());
+        book.setTitle(request.getTitle().trim());
+        book.setAuthor(request.getAuthor().trim());
+        book.setPublisher(request.getPublisher());
+        book.setPublishDate(request.getPublishDate());
+        book.setCategoryId(request.getCategoryId());
+        book.setPrice(request.getPrice());
+        book.setTotalCopies(request.getTotalCopies());
+        book.setDescription(request.getDescription());
+        book.setCoverColor(request.getCoverColor() == null || request.getCoverColor().isBlank() ? "#2563eb" : request.getCoverColor());
     }
 
     private BookDto toDto(Book book) {

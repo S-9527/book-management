@@ -1,7 +1,6 @@
 package com.example.library.security;
 
 import com.example.library.entity.User;
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -30,9 +29,9 @@ public class JwtConfig {
         this.properties = properties;
         byte[] keyBytes;
         try {
-            keyBytes = Base64.getDecoder().decode(properties.secret());
+            keyBytes = Base64.getDecoder().decode(properties.getSecret());
         } catch (IllegalArgumentException ex) {
-            keyBytes = properties.secret().getBytes(StandardCharsets.UTF_8);
+            keyBytes = properties.getSecret().getBytes(StandardCharsets.UTF_8);
         }
         if (keyBytes.length < 32) {
             throw new IllegalStateException("app.jwt.secret must decode to at least 32 bytes for HS256");
@@ -50,15 +49,15 @@ public class JwtConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.getIssuer()));
         return decoder;
     }
 
     public String issueToken(User user) {
         Instant now = Instant.now();
-        Instant expiresAt = now.plus(properties.accessTokenTtl());
+        Instant expiresAt = now.plus(properties.getAccessTokenTtl());
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer(properties.issuer())
+                .issuer(properties.getIssuer())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .subject(String.valueOf(user.getId()))

@@ -1,16 +1,23 @@
 package com.example.library.dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 import java.util.List;
 
-public record DashboardStats(
-        long totalTitles,
-        long totalCopies,
-        long availableCopies,
-        long totalReaders,
-        long activeBorrows,
-        long overdueBorrows,
-        List<NameValue> categoryDistribution,
-        List<TopBook> topBooks,
-        List<BorrowRecordDto> recentRecords
-) {
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class DashboardStats {
+
+    private long totalTitles;
+    private long totalCopies;
+    private long availableCopies;
+    private long totalReaders;
+    private long activeBorrows;
+    private long overdueBorrows;
+    private List<NameValue> categoryDistribution;
+    private List<TopBook> topBooks;
+    private List<BorrowRecordDto> recentRecords;
 }

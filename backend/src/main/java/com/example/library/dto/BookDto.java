@@ -1,24 +1,31 @@
 package com.example.library.dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-public record BookDto(
-        Long id,
-        String isbn,
-        String title,
-        String author,
-        String publisher,
-        LocalDate publishDate,
-        Long categoryId,
-        String categoryName,
-        BigDecimal price,
-        Integer totalCopies,
-        Integer availableCopies,
-        String description,
-        String coverColor,
-        Instant createdAt,
-        Instant updatedAt
-) {
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class BookDto {
+
+    private Long id;
+    private String isbn;
+    private String title;
+    private String author;
+    private String publisher;
+    private LocalDate publishDate;
+    private Long categoryId;
+    private String categoryName;
+    private BigDecimal price;
+    private Integer totalCopies;
+    private Integer availableCopies;
+    private String description;
+    private String coverColor;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

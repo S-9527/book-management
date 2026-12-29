@@ -18,6 +18,7 @@ import com.example.library.mapper.BookMapper;
 import com.example.library.mapper.BorrowRecordMapper;
 import com.example.library.mapper.ReaderMapper;
 import com.example.library.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class BorrowService {
 
     private static final int MAX_ACTIVE_BORROWS_PER_READER = 5;
@@ -34,14 +36,6 @@ public class BorrowService {
     private final BookMapper bookMapper;
     private final ReaderMapper readerMapper;
     private final UserMapper userMapper;
-
-    public BorrowService(BorrowRecordMapper borrowRecordMapper, BookMapper bookMapper,
-                         ReaderMapper readerMapper, UserMapper userMapper) {
-        this.borrowRecordMapper = borrowRecordMapper;
-        this.bookMapper = bookMapper;
-        this.readerMapper = readerMapper;
-        this.userMapper = userMapper;
-    }
 
     public PageResponse<BorrowRecordDto> page(String keyword, BorrowStatus status, Long readerId, int page, int size) {
         int safePage = Math.max(page, 1);
@@ -63,11 +57,11 @@ public class BorrowService {
 
     @Transactional
     public BorrowRecordDto borrow(BorrowRequest request, String operatorUsername) {
-        Book book = bookMapper.selectById(request.bookId());
+        Book book = bookMapper.selectById(request.getBookId());
         if (book == null) {
             throw new NotFoundException("图书不存在");
         }
-        Reader reader = readerMapper.selectById(request.readerId());
+        Reader reader = readerMapper.selectById(request.getReaderId());
         if (reader == null) {
             throw new NotFoundException("读者不存在");
         }
@@ -104,7 +98,7 @@ public class BorrowService {
         record.setDueDate(now.plus(request.effectiveBorrowDays(), ChronoUnit.DAYS));
         record.setStatus(BorrowStatus.BORROWED);
         record.setOperatorId(findOperatorId(operatorUsername));
-        record.setRemark(request.remark());
+        record.setRemark(request.getRemark());
         borrowRecordMapper.insert(record);
         return get(record.getId());
     }

@@ -16,7 +16,7 @@
 
 | 层 | 技术 |
 |---|---|
-| 后端 | Java 25、Spring Boot 4.2.1、Gradle 9（Kotlin DSL）、MyBatis-Plus 3.5.19、Flyway、Spring Security 7、springdoc-openapi 3 |
+| 后端 | Java 25、Spring Boot 4.2.1、Gradle 9（Kotlin DSL）、MyBatis-Plus 3.5.19、Lombok、Flyway、Spring Security 7、springdoc-openapi 3 |
 | 数据库 | PostgreSQL 18 |
 | 前端 | Vue 3.5、TypeScript 6、Vite 8、Pinia、Vue Router 4、Element Plus 2、ECharts 6、Axios |
 | 测试 | JUnit 5 + Spring Boot Test + Testcontainers（PostgreSQL） |

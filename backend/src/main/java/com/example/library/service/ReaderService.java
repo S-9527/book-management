@@ -13,21 +13,18 @@ import com.example.library.entity.BorrowStatus;
 import com.example.library.entity.Reader;
 import com.example.library.mapper.BorrowRecordMapper;
 import com.example.library.mapper.ReaderMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class ReaderService {
 
     private final ReaderMapper readerMapper;
     private final BorrowRecordMapper borrowRecordMapper;
-
-    public ReaderService(ReaderMapper readerMapper, BorrowRecordMapper borrowRecordMapper) {
-        this.readerMapper = readerMapper;
-        this.borrowRecordMapper = borrowRecordMapper;
-    }
 
     public PageResponse<ReaderDto> page(String keyword, int page, int size) {
         int safePage = Math.max(page, 1);
@@ -53,16 +50,16 @@ public class ReaderService {
     }
 
     public ReaderDto create(ReaderRequest request) {
-        String cardNo = request.cardNo().trim();
+        String cardNo = request.getCardNo().trim();
         if (readerMapper.selectCount(new LambdaQueryWrapper<Reader>().eq(Reader::getCardNo, cardNo)) > 0) {
             throw new BusinessException("借书证号已存在");
         }
         Reader reader = new Reader();
         reader.setCardNo(cardNo);
-        reader.setName(request.name().trim());
-        reader.setPhone(request.phone());
-        reader.setEmail(request.email());
-        reader.setStatus(request.status() == null || request.status());
+        reader.setName(request.getName().trim());
+        reader.setPhone(request.getPhone());
+        reader.setEmail(request.getEmail());
+        reader.setStatus(request.getStatus() == null || request.getStatus());
         readerMapper.insert(reader);
         return get(reader.getId());
     }
@@ -72,18 +69,18 @@ public class ReaderService {
         if (reader == null) {
             throw new NotFoundException("读者不存在");
         }
-        String cardNo = request.cardNo().trim();
+        String cardNo = request.getCardNo().trim();
         if (readerMapper.selectCount(new LambdaQueryWrapper<Reader>()
                 .eq(Reader::getCardNo, cardNo)
                 .ne(Reader::getId, id)) > 0) {
             throw new BusinessException("借书证号已存在");
         }
         reader.setCardNo(cardNo);
-        reader.setName(request.name().trim());
-        reader.setPhone(request.phone());
-        reader.setEmail(request.email());
-        if (request.status() != null) {
-            reader.setStatus(request.status());
+        reader.setName(request.getName().trim());
+        reader.setPhone(request.getPhone());
+        reader.setEmail(request.getEmail());
+        if (request.getStatus() != null) {
+            reader.setStatus(request.getStatus());
         }
         readerMapper.updateById(reader);
         return get(id);
