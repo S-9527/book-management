@@ -12,12 +12,16 @@ import com.example.library.dto.PageResponse;
 import com.example.library.entity.Book;
 import com.example.library.entity.BorrowRecord;
 import com.example.library.entity.BorrowStatus;
+import com.example.library.entity.NotificationType;
 import com.example.library.entity.Reader;
 import com.example.library.entity.User;
 import com.example.library.mapper.BookMapper;
 import com.example.library.mapper.BorrowRecordMapper;
 import com.example.library.mapper.ReaderMapper;
 import com.example.library.mapper.UserMapper;
+import com.example.library.mq.LibraryEvent;
+import com.example.library.mq.LibraryEventPublisher;
+import com.example.library.mq.MqConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +40,7 @@ public class BorrowService {
     private final BookMapper bookMapper;
     private final ReaderMapper readerMapper;
     private final UserMapper userMapper;
+    private final LibraryEventPublisher eventPublisher;
 
     public PageResponse<BorrowRecordDto> page(String keyword, BorrowStatus status, Long readerId, int page, int size) {
         int safePage = Math.max(page, 1);
@@ -100,12 +105,20 @@ public class BorrowService {
         record.setOperatorId(findOperatorId(operatorUsername));
         record.setRemark(request.getRemark());
         borrowRecordMapper.insert(record);
+        eventPublisher.publish(MqConstants.BORROW_ROUTING_KEY, new LibraryEvent(
+                NotificationType.BORROW,
+                "图书借出通知",
+                "读者「" + reader.getName() + "」（" + reader.getCardNo() + "）借阅了《" + book.getTitle()
+                        + "》，借期 " + request.effectiveBorrowDays() + " 天。",
+                record.getId(),
+                now
+        ));
         return get(record.getId());
     }
 
     @Transactional
     public BorrowRecordDto returnBook(Long id) {
-        BorrowRecord record = borrowRecordMapper.selectById(id);
+        BorrowRecord record = borrowRecordMapper.selectRecordDetail(id);
         if (record == null) {
             throw new NotFoundException("借阅记录不存在");
         }
@@ -120,6 +133,14 @@ public class BorrowService {
                 .eq(Book::getId, record.getBookId())
                 .setSql("available_copies = available_copies + 1")
                 .set(Book::getUpdatedAt, now));
+        eventPublisher.publish(MqConstants.RETURN_ROUTING_KEY, new LibraryEvent(
+                NotificationType.RETURN,
+                "图书归还通知",
+                "读者「" + record.getReaderName() + "」（" + record.getReaderCardNo() + "）已归还《"
+                        + record.getBookTitle() + "》，馆藏库存已恢复。",
+                record.getId(),
+                now
+        ));
         return get(id);
     }
 

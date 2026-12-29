@@ -8,6 +8,7 @@ import com.example.library.dto.CategoryDto;
 import com.example.library.dto.CategoryRequest;
 import com.example.library.dto.DashboardStats;
 import com.example.library.dto.LoginRequest;
+import com.example.library.dto.NotificationDto;
 import com.example.library.dto.PageResponse;
 import com.example.library.dto.ReaderDto;
 import com.example.library.dto.ReaderRequest;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +43,12 @@ class LibraryApplicationTests {
             .withDatabaseName("library")
             .withUsername("library")
             .withPassword("library");
+
+    @Container
+    @ServiceConnection
+    static RabbitMQContainer rabbitmq = new RabbitMQContainer("rabbitmq:4-management-alpine")
+            .withAdminUser("library")
+            .withAdminPassword("library");
 
     @Autowired
     private RestTestClient restTestClient;
@@ -136,7 +144,7 @@ class LibraryApplicationTests {
         assertThat(category.getName()).isEqualTo("测试分类");
 
         // 创建图书
-        BookRequest bookRequest = new BookRequest("9780000000001", "测试图书", "测试作者", "测试出版社",
+        BookRequest bookRequest = new BookRequest("9780000000001", "集成测试专用图书", "测试作者", "测试出版社",
                 LocalDate.of(2026, 1, 1), category.getId(), new BigDecimal("88.50"), 2, "测试描述", "#123456");
         JsonNode createBookBody = restTestClient.post()
                 .uri("/api/books")
@@ -148,12 +156,12 @@ class LibraryApplicationTests {
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
         BookDto book = convert(createBookBody, BookDto.class);
-        assertThat(book.getTitle()).isEqualTo("测试图书");
+        assertThat(book.getTitle()).isEqualTo("集成测试专用图书");
         assertThat(book.getAvailableCopies()).isEqualTo(2);
         assertThat(book.getCategoryName()).isEqualTo("测试分类");
 
         // 分页搜索
-        JsonNode searchBody = getJson(admin, "/api/books?keyword=测试图书&page=1&size=5");
+        JsonNode searchBody = getJson(admin, "/api/books?keyword=集成测试专用图书&page=1&size=5");
         PageResponse<BookDto> page = objectMapper.treeToValue(searchBody.path("data"),
                 objectMapper.getTypeFactory().constructParametricType(PageResponse.class, BookDto.class));
         assertThat(page.getTotalElements()).isEqualTo(1);
@@ -186,7 +194,7 @@ class LibraryApplicationTests {
                 .returnResult().getResponseBody();
         BorrowRecordDto record = convert(borrowBody, BorrowRecordDto.class);
         assertThat(record.getStatus()).isEqualTo("BORROWED");
-        assertThat(record.getBookTitle()).isEqualTo("测试图书");
+        assertThat(record.getBookTitle()).isEqualTo("集成测试专用图书");
         assertThat(record.getReaderName()).isEqualTo("测试读者");
 
         // 库存减少
@@ -279,5 +287,110 @@ class LibraryApplicationTests {
                 .expectBody(JsonNode.class)
                 .returnResult().getResponseBody();
         assertThat(body.path("code").asInt()).isEqualTo(400);
+    }
+
+    private PageResponse<NotificationDto> notifications(String token, boolean onlyUnread) {
+        JsonNode body = getJson(token, "/api/notifications?onlyUnread=" + onlyUnread + "&page=1&size=50");
+        return objectMapper.treeToValue(body.path("data"),
+                objectMapper.getTypeFactory().constructParametricType(PageResponse.class, NotificationDto.class));
+    }
+
+    private boolean awaitNotification(String token, String titlePrefix, String contentPart, String type) {
+        for (int i = 0; i < 40; i++) {
+            boolean found = notifications(token, false).getContent().stream().anyMatch(n ->
+                    n.getType().equals(type)
+                            && n.getTitle().startsWith(titlePrefix)
+                            && n.getContent().contains(contentPart));
+            if (found) {
+                return true;
+            }
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void rabbitMqPublishesNotificationEventsOnBorrowAndReturn() {
+        String admin = login("admin", "admin123");
+        BookRequest bookRequest = new BookRequest("9780000000098", "MQ 测试图书", "MQ 作者", "MQ 出版社",
+                LocalDate.of(2026, 2, 1), 1L, new BigDecimal("66.00"), 1, "RabbitMQ 事件测试", "#0ea5e9");
+        JsonNode createBook = restTestClient.post()
+                .uri("/api/books")
+                .header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(bookRequest)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(JsonNode.class)
+                .returnResult().getResponseBody();
+        BookDto book = convert(createBook, BookDto.class);
+
+        ReaderRequest readerRequest = new ReaderRequest("R20269998", "MQ 读者", "13900000001", "mq@example.com", true);
+        JsonNode createReader = restTestClient.post()
+                .uri("/api/readers")
+                .header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(readerRequest)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(JsonNode.class)
+                .returnResult().getResponseBody();
+        ReaderDto reader = convert(createReader, ReaderDto.class);
+
+        BorrowRequest borrowRequest = new BorrowRequest(book.getId(), reader.getId(), 10, "MQ 集成测试");
+        JsonNode borrowBody = restTestClient.post()
+                .uri("/api/borrows")
+                .header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(borrowRequest)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(JsonNode.class)
+                .returnResult().getResponseBody();
+        BorrowRecordDto record = convert(borrowBody, BorrowRecordDto.class);
+
+        assertThat(awaitNotification(admin, "图书借出通知", "MQ 测试图书", "BORROW")).isTrue();
+
+        restTestClient.post()
+                .uri("/api/borrows/" + record.getId() + "/return")
+                .header("Authorization", "Bearer " + admin)
+                .exchange()
+                .expectStatus().isOk();
+
+        assertThat(awaitNotification(admin, "图书归还通知", "已归还《MQ 测试图书》", "RETURN")).isTrue();
+
+        JsonNode unreadBody = getJson(admin, "/api/notifications/unread-count");
+        assertThat(unreadBody.path("data").path("count").asLong()).isGreaterThanOrEqualTo(2);
+
+        NotificationDto borrowNotification = notifications(admin, false).getContent().stream()
+                .filter(n -> n.getType().equals("BORROW") && n.getContent().contains("MQ 测试图书"))
+                .findFirst().orElseThrow();
+        restTestClient.post()
+                .uri("/api/notifications/" + borrowNotification.getId() + "/read")
+                .header("Authorization", "Bearer " + admin)
+                .exchange()
+                .expectStatus().isOk();
+        assertThat(notifications(admin, false).getContent().stream()
+                .filter(n -> n.getId().equals(borrowNotification.getId()))
+                .findFirst().orElseThrow().isRead()).isTrue();
+
+        restTestClient.post()
+                .uri("/api/notifications/read-all")
+                .header("Authorization", "Bearer " + admin)
+                .exchange()
+                .expectStatus().isOk();
+        assertThat(notifications(admin, true).getTotalElements()).isZero();
+
+        String readerToken = login("reader", "reader123");
+        restTestClient.get()
+                .uri("/api/notifications")
+                .header("Authorization", "Bearer " + readerToken)
+                .exchange()
+                .expectStatus().isForbidden();
     }
 }

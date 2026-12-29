@@ -1,6 +1,6 @@
 # 墨香图书管理系统
 
-一个前后端分离的全栈图书管理系统：**Spring Boot 4 + MyBatis-Plus + PostgreSQL** 后端，**Vue 3 + TypeScript + Vite + Element Plus + ECharts** 前端，支持 JWT 登录鉴权、图书 / 分类 / 读者管理、借还书库存联动与数据可视化工作台。
+一个前后端分离的全栈图书管理系统：**Spring Boot 4 + MyBatis-Plus + PostgreSQL + RabbitMQ** 后端，**Vue 3 + TypeScript + Vite + Element Plus + ECharts** 前端，支持 JWT 登录鉴权、图书 / 分类 / 读者管理、借还书库存联动、RabbitMQ 异步事件通知与数据可视化工作台。
 
 ## 功能特性
 
@@ -10,6 +10,8 @@
 - **分类管理**：分类 CRUD，删除前校验分类下是否有图书
 - **读者管理**：读者档案 CRUD、借书证号搜索、启用 / 禁用状态、在借数量展示
 - **借阅管理**：办理借阅（默认 30 天，最多同时借 5 本，同一本书不可重复借阅）、归还、逾期高亮、条件更新防并发超借
+- **消息通知（RabbitMQ）**：借出 / 归还 / 逾期事件发布到 RabbitMQ Topic Exchange，消费者异步落库通知记录；前端支持未读角标、仅看未读、单条与全部已读
+- **逾期检查**：定时任务扫描逾期未还记录并发布逾期事件（每条借阅仅通知一次）
 - **接口文档**：Swagger UI（`/swagger-ui.html`）
 
 ## 技术栈
@@ -18,8 +20,9 @@
 |---|---|
 | 后端 | Java 25、Spring Boot 4.2.1、Gradle 9（Kotlin DSL）、MyBatis-Plus 3.5.19、Lombok、Flyway、Spring Security 7、springdoc-openapi 3 |
 | 数据库 | PostgreSQL 18 |
+| 消息队列 | RabbitMQ 4（Spring AMQP / spring-rabbit，Jackson JSON 消息转换） |
 | 前端 | Vue 3.5、TypeScript 6、Vite 8、Pinia、Vue Router 4、Element Plus 2、ECharts 6、Axios |
-| 测试 | JUnit 5 + Spring Boot Test + Testcontainers（PostgreSQL） |
+| 测试 | JUnit 5 + Spring Boot Test + Testcontainers（PostgreSQL + RabbitMQ） |
 | 部署 | Docker Compose（PostgreSQL + 后端 + Nginx 前端） |
 
 ## 目录结构
@@ -33,6 +36,7 @@
 │   │   ├── dto/             # 请求 / 响应对象
 │   │   ├── entity/          # MyBatis-Plus 实体
 │   │   ├── mapper/          # Mapper 接口
+│   │   ├── mq/              # RabbitMQ 配置、事件发布、通知消费者与逾期检查任务
 │   │   ├── security/        # JWT 与 Spring Security 配置
 │   │   └── service/         # 业务逻辑
 │   ├── src/main/resources
@@ -51,13 +55,14 @@
 
 ## 快速开始（本地开发）
 
-### 1. 启动 PostgreSQL
+### 1. 启动 PostgreSQL 与 RabbitMQ
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres rabbitmq
 ```
 
-数据库：`library`，账号 / 密码：`library / library`，端口 `5432`。Flyway 会在后端首次启动时自动建表并写入种子数据。
+- PostgreSQL：数据库 `library`，账号 / 密码 `library / library`，端口 `5432`。Flyway 会在后端首次启动时自动建表并写入种子数据。
+- RabbitMQ：AMQP 端口 `5672`，管理后台 <http://localhost:15672>（账号 / 密码 `library / library`）。
 
 ### 2. 启动后端
 
@@ -99,6 +104,11 @@ pnpm dev
 | `DB_USERNAME` | `library` | 数据库用户 |
 | `DB_PASSWORD` | `library` | 数据库密码 |
 | `APP_JWT_SECRET` | 内置演示密钥（Base64，HS256 需 ≥ 32 字节） | **生产环境务必替换** |
+| `RABBITMQ_HOST` | `localhost` | RabbitMQ 主机 |
+| `RABBITMQ_PORT` | `5672` | RabbitMQ AMQP 端口 |
+| `RABBITMQ_USERNAME` | `library` | RabbitMQ 用户名 |
+| `RABBITMQ_PASSWORD` | `library` | RabbitMQ 密码 |
+| `OVERDUE_CHECK_INTERVAL` | `3600000` | 逾期检查间隔（毫秒） |
 
 ## API 概览
 
@@ -120,6 +130,10 @@ pnpm dev
 | POST | `/api/borrows` | 办理借阅 | ADMIN、LIBRARIAN |
 | POST | `/api/borrows/{id}/return` | 归还图书 | ADMIN、LIBRARIAN |
 | GET | `/api/dashboard/stats` | 工作台统计 | ADMIN、LIBRARIAN |
+| GET | `/api/notifications` | 通知分页（`onlyUnread`、`page`、`size`） | ADMIN、LIBRARIAN |
+| GET | `/api/notifications/unread-count` | 未读通知数量 | ADMIN、LIBRARIAN |
+| POST | `/api/notifications/{id}/read` | 标记单条通知已读 | ADMIN、LIBRARIAN |
+| POST | `/api/notifications/read-all` | 全部标记已读 | ADMIN、LIBRARIAN |
 
 ## 测试
 
@@ -128,7 +142,16 @@ cd backend
 ./gradlew test
 ```
 
-集成测试通过 Testcontainers 启动临时 PostgreSQL 18 容器，覆盖登录、鉴权、图书 / 分类 / 读者、借还书库存联动、统计接口与参数校验。
+集成测试通过 Testcontainers 启动临时 PostgreSQL 18 与 RabbitMQ 容器，覆盖登录、鉴权、图书 / 分类 / 读者、借还书库存联动、统计接口、参数校验，以及借还书事件经 RabbitMQ 生成通知、已读操作的完整链路。
+
+## RabbitMQ 消息设计
+
+- **Exchange**：`library.events`（Topic，持久化）
+- **Queue**：`library.notifications`（持久化）
+- **Binding**：`borrow.#`
+- **Routing Key**：`borrow.created`（借出）、`borrow.returned`（归还）、`borrow.overdue`（逾期）
+- **消息体**：`LibraryEvent { type, title, content, refId, occurredAt }`，使用 Jackson JSON 序列化
+- **消费端**：`NotificationConsumer` 监听 `library.notifications`，将事件写入 `notifications` 表；逾期提醒通过 `overdue_notified` 标记去重，每条逾期借阅只通知一次
 
 ## Docker Compose 一键部署
 

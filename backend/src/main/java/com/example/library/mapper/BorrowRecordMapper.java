@@ -8,6 +8,7 @@ import com.example.library.entity.BorrowRecord;
 import com.example.library.entity.BorrowStatus;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface BorrowRecordMapper extends BaseMapper<BorrowRecord> {
@@ -22,4 +23,6 @@ public interface BorrowRecordMapper extends BaseMapper<BorrowRecord> {
     List<BorrowRecord> selectRecent(@Param("limit") int limit);
 
     List<TopBook> selectTopBorrowedBooks(@Param("limit") int limit);
+
+    List<BorrowRecord> selectOverdue(@Param("now") Instant now, @Param("limit") int limit);
 }

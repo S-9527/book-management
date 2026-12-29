@@ -126,3 +126,13 @@ export interface DashboardStats {
   topBooks: TopBook[]
   recentRecords: BorrowRecord[]
 }
+
+export interface NotificationItem {
+  id: number
+  type: 'BORROW' | 'RETURN' | 'OVERDUE' | 'SYSTEM'
+  title: string
+  content: string
+  refId?: number
+  read: boolean
+  createdAt: string
+}

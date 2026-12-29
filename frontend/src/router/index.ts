@@ -45,6 +45,12 @@ const router = createRouter({
           component: () => import('@/views/BorrowsView.vue'),
           meta: { title: '借阅管理', requiresManager: true },
         },
+        {
+          path: 'notifications',
+          name: 'notifications',
+          component: () => import('@/views/NotificationsView.vue'),
+          meta: { title: '消息通知', requiresManager: true },
+        },
       ],
     },
     {

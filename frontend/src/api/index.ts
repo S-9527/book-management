@@ -8,6 +8,7 @@ import type {
   CategoryPayload,
   DashboardStats,
   LoginResponse,
+  NotificationItem,
   PageResponse,
   Reader,
   ReaderPayload,
@@ -70,4 +71,13 @@ export const borrowApi = {
 
 export const dashboardApi = {
   stats: () => http.get<ApiEnvelope<DashboardStats>>('/dashboard/stats').then((r) => r.data.data),
+}
+
+export const notificationApi = {
+  page: (params: { onlyUnread?: boolean; page: number; size: number }) =>
+    http.get<ApiEnvelope<PageResponse<NotificationItem>>>('/notifications', { params }).then((r) => r.data.data),
+  unreadCount: () =>
+    http.get<ApiEnvelope<{ count: number }>>('/notifications/unread-count').then((r) => r.data.data.count),
+  markRead: (id: number) => http.post<ApiEnvelope<void>>(`/notifications/${id}/read`).then((r) => r.data),
+  markAllRead: () => http.post<ApiEnvelope<void>>('/notifications/read-all').then((r) => r.data),
 }

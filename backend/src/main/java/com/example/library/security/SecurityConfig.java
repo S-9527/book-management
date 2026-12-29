@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/readers/**").hasRole("ADMIN")
                         .requestMatchers("/api/borrows/**").hasAnyRole("ADMIN", "LIBRARIAN")
                         .requestMatchers("/api/dashboard/**").hasAnyRole("ADMIN", "LIBRARIAN")
+                        .requestMatchers("/api/notifications/**").hasAnyRole("ADMIN", "LIBRARIAN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))

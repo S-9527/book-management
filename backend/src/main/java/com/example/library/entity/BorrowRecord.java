@@ -32,6 +32,8 @@ public class BorrowRecord {
 
     private String remark;
 
+    private Boolean overdueNotified;
+
     @TableField(fill = FieldFill.INSERT)
     private Instant createdAt;
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import {
@@ -7,10 +7,12 @@ import {
   DataAnalysis,
   Document,
   Files,
+  Bell,
   Reading,
   SwitchButton,
   User,
 } from '@element-plus/icons-vue'
+import { notificationApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { roleLabel } from '@/utils/format'
 
@@ -20,6 +22,20 @@ const auth = useAuthStore()
 
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => (route.meta.title as string) ?? '工作台')
+const unreadCount = ref(0)
+
+async function loadUnread() {
+  if (!auth.canManage) return
+  try {
+    unreadCount.value = await notificationApi.unreadCount()
+  } catch {
+    unreadCount.value = 0
+  }
+}
+
+onMounted(() => {
+  void loadUnread()
+})
 
 const menus = computed(() => {
   const items = [
@@ -28,6 +44,7 @@ const menus = computed(() => {
     { path: '/categories', title: '分类管理', icon: Files, managerOnly: true },
     { path: '/readers', title: '读者管理', icon: User, managerOnly: true },
     { path: '/borrows', title: '借阅管理', icon: Reading, managerOnly: true },
+    { path: '/notifications', title: '消息通知', icon: Bell, managerOnly: true, badge: unreadCount.value },
   ]
   return items.filter((item) => !item.managerOnly || auth.canManage)
 })
@@ -60,6 +77,12 @@ async function handleLogout() {
         <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
           <el-icon><component :is="item.icon" /></el-icon>
           <span>{{ item.title }}</span>
+          <el-badge
+            v-if="'badge' in item && (item as { badge?: number }).badge"
+            :value="(item as { badge?: number }).badge"
+            :max="99"
+            class="menu-badge"
+          />
         </el-menu-item>
       </el-menu>
 
@@ -159,6 +182,10 @@ async function handleLogout() {
 .side-menu :deep(.el-menu-item:hover) {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
+}
+
+.menu-badge {
+  margin-left: auto;
 }
 
 .side-menu :deep(.el-menu-item.is-active) {
